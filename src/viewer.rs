@@ -662,11 +662,11 @@ fn wrap_words(words: &[Word], width: usize) -> Vec<Line> {
     lines
 }
 
+/// Pads a line to `width`, always leaving at least one space so long moves
+/// such as `fxg1=N+??` don't run into the next column.
 fn pad_to(line: &mut Line, width: usize) {
     let used: usize = line.iter().map(|s| s.text.chars().count()).sum();
-    if used < width {
-        line.push(plain(" ".repeat(width - used)));
-    }
+    line.push(plain(" ".repeat(width.saturating_sub(used).max(1))));
 }
 
 fn piece_char(color: Color, role: Role, ascii: bool) -> char {
@@ -1114,6 +1114,48 @@ mod tests {
         v.handle(Action::SideLine(0));
         assert!(!v.in_side_line());
         assert!(!lines_of(&v).last().unwrap().contains("side line"));
+    }
+
+    #[test]
+    fn marks_show_in_the_move_list_status_and_side_lines() {
+        let (game, replay) = viewer_for(
+            "1. e4 e5 2. Nf3 $5 Nc6 3. Bb5 a6? (3... Nf6 $1 4. O-O?! (4. d3) Nxe4) \
+             4. Bxc6?? dxc6 5. Nxe5 *",
+        );
+        let mut v = Viewer::new(&game, replay, true);
+        for _ in 0..7 {
+            v.handle(Action::Next);
+        }
+        let lines = lines_of(&v);
+        assert!(lines[3].ends_with("2. Nf3!?    Nc6"), "{}", lines[3]);
+        assert!(lines[4].ends_with("3. Bb5      a6?*"), "{}", lines[4]);
+        assert!(lines[5].ends_with("4. Bxc6??   dxc6"), "{}", lines[5]);
+        assert_eq!(lines[12], "4. Bxc6??   ply 7/9   Black to move");
+
+        v.handle(Action::Prev);
+        let lines = lines_of(&v);
+        assert_eq!(lines[13], "Side line: 3... Nf6! 4. O-O?! (4. d3) 4... Nxe4");
+        v.handle(Action::SideLine(0));
+        let lines = lines_of(&v);
+        assert_eq!(lines[13], "3... Nf6!   ply 1/3   White to move");
+        assert!(lines[2].contains("3. ...      Nf6!"), "{}", lines[2]);
+    }
+
+    #[test]
+    fn long_moves_with_marks_keep_the_columns_apart() {
+        let pgn = "[FEN \"4k3/8/8/8/8/8/5p2/4K1N1 b - - 0 7\"]\n7... fxg1=N+?? {oops} 8. Ke2 *";
+        let (game, replay) = viewer_for(pgn);
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::Next);
+        assert!(lines_of(&v)[2].ends_with("7. ...      fxg1=N+??*"));
+        let (game, replay) = viewer_for("1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#!! {mate} *");
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::End);
+        assert!(
+            lines_of(&v)[5].ends_with("4. Qxf7#!!*"),
+            "{}",
+            lines_of(&v)[5]
+        );
     }
 
     #[test]

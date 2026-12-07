@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Game {
     pub tags: Vec<(String, String)>,
-    /// Main-line moves in SAN, with any `!`/`?` annotations removed.
+    /// Main-line moves in SAN, followed by the move's mark (`!`, `?`, `!?`, ...)
+    /// if it has one. Marks given as codes (`$1` to `$6`) are turned into
+    /// their symbols.
     pub moves: Vec<String>,
     /// The game termination marker found after the moves, if any.
     pub termination: Option<String>,
@@ -26,7 +28,7 @@ pub type Variation = Vec<Node>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
-    /// A move in SAN, with any `!`/`?` annotations removed.
+    /// A move in SAN with its mark, as for `Game::moves`.
     Move(String),
     Comment(String),
     /// A side line inside this one, an alternative to the move before it.
@@ -166,9 +168,13 @@ pub fn parse_games(input: &str) -> Vec<Game> {
                 i += 1;
             }
             b'$' => {
-                i += 1;
+                let start = i + 1;
+                i = start;
                 while i < b.len() && b[i].is_ascii_digit() {
                     i += 1;
+                }
+                if let Some(mark) = input[start..i].parse().ok().and_then(nag_mark) {
+                    add_mark(&mut game, &mut open, mark);
                 }
             }
             b']' | b'}' => i += 1,
@@ -187,6 +193,11 @@ pub fn parse_games(input: &str) -> Vec<Game> {
                     continue;
                 }
                 in_movetext = true;
+                // A mark written apart from its move, as in `16. Bd4 ?`.
+                if token.chars().all(|c| c == '!' || c == '?') {
+                    add_mark(&mut game, &mut open, token);
+                    continue;
+                }
                 if let Some(san) = move_from_token(token) {
                     match open.last_mut() {
                         Some(variation) => variation.push(Node::Move(san.to_string())),
@@ -240,8 +251,39 @@ fn skip_line(b: &[u8], i: usize) -> usize {
         .map_or(b.len(), |p| i + p)
 }
 
-/// Strips a leading move number (`12.`, `12...`) and trailing `!`/`?`
-/// annotations, returning the move itself if anything is left.
+/// The symbols for the move-assessment codes `$1` to `$6`. Other codes
+/// (position assessments and so on) have no symbol here.
+fn nag_mark(code: u32) -> Option<&'static str> {
+    Some(match code {
+        1 => "!",
+        2 => "?",
+        3 => "!!",
+        4 => "??",
+        5 => "!?",
+        6 => "?!",
+        _ => return None,
+    })
+}
+
+/// Puts a mark on the last move played in the innermost open side line, or
+/// in the main line. A move keeps the mark it was written with.
+fn add_mark(game: &mut Game, open: &mut [Variation], mark: &str) {
+    let san = match open.last_mut() {
+        Some(variation) => variation.iter_mut().rev().find_map(|node| match node {
+            Node::Move(san) => Some(san),
+            _ => None,
+        }),
+        None => game.moves.last_mut(),
+    };
+    if let Some(san) = san
+        && !san.ends_with(['!', '?'])
+    {
+        san.push_str(mark);
+    }
+}
+
+/// Strips a leading move number (`12.`, `12...`), returning the move (with
+/// any mark) if anything is left.
 fn move_from_token(token: &str) -> Option<&str> {
     let digits = token.bytes().take_while(u8::is_ascii_digit).count();
     let mut rest = token;
@@ -250,8 +292,7 @@ fn move_from_token(token: &str) -> Option<&str> {
     } else if token.starts_with('.') {
         rest = token.trim_start_matches('.');
     }
-    let san = rest.trim_end_matches(['!', '?']);
-    (!san.is_empty()).then_some(san)
+    (!rest.is_empty()).then_some(rest)
 }
 
 /// Reads a tag pair body starting just after `[`. Returns the tag, if one
@@ -350,7 +391,10 @@ mod tests {
             2... d6!? ; a line comment 3. d4\n\
             3... cxd4 {[%clk 0:09:57]} 4. Nxd4?? Qa5+ 0-1";
         let g = &parse_games(pgn)[0];
-        assert_eq!(g.moves, ["e4", "c5", "Nf3", "d6", "cxd4", "Nxd4", "Qa5+"]);
+        assert_eq!(
+            g.moves,
+            ["e4", "c5!", "Nf3", "d6!?", "cxd4", "Nxd4??", "Qa5+"]
+        );
         assert_eq!(g.full_moves(), 4);
     }
 
@@ -501,6 +545,52 @@ mod tests {
         assert_eq!(games[0].variations_at(1), [vec![mv("d4"), mv("d5")]]);
         assert_eq!(games[1].tag("White"), Some("B"));
         assert_eq!(games[1].moves, ["c4"]);
+    }
+
+    #[test]
+    fn marks_stay_on_their_moves() {
+        let g = &parse_games("16.Bd4? Kh8 17. Nf3!? h6!! 18. e4?! Qa5+?? 20.Bxg6?? *")[0];
+        assert_eq!(
+            g.moves,
+            ["Bd4?", "Kh8", "Nf3!?", "h6!!", "e4?!", "Qa5+??", "Bxg6??"]
+        );
+    }
+
+    #[test]
+    fn mark_codes_become_symbols() {
+        let g = &parse_games(
+            "11. f3 $5 Nc6 $6 12. a3 $1 b5 $2 13. h3 $3 h6 $4 14. g3 $14 g6 $10 15. c4 {x} $2 *",
+        )[0];
+        assert_eq!(
+            g.moves,
+            [
+                "f3!?", "Nc6?!", "a3!", "b5?", "h3!!", "h6??", "g3", "g6", "c4?"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_written_mark_wins_over_a_code() {
+        let g = &parse_games("1. e4! $2 e5 ? 2. Nf3 $1 $2 *")[0];
+        assert_eq!(g.moves, ["e4!", "e5?", "Nf3!"]);
+    }
+
+    #[test]
+    fn marks_in_side_lines() {
+        let g = &parse_games(
+            "15. a3 c6 (15... c5 $1 16. dxc5? (16. d5 $5) {forced} $6 16... Qa5) 16. b4 *",
+        )[0];
+        assert_eq!(g.moves, ["a3", "c6", "b4"]);
+        assert_eq!(
+            g.variations_at(2),
+            [vec![
+                mv("c5!"),
+                mv("dxc5?"),
+                Node::Variation(vec![mv("d5!?")]),
+                Node::Comment("forced".into()),
+                mv("Qa5"),
+            ]]
+        );
     }
 
     #[test]

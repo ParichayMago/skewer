@@ -30,6 +30,11 @@ Keys while looking at a game:
 | Enter (or 1–9 when there are several) | step into the side line at this move |
 | q, Esc | out of a side line, back to the game where you left it; in the game, back to the list (or quit, if opened by number) |
 
+Move marks (`16. Bd4?`, `20. Bxg6??`) are shown on the moves, and the codes
+some programs write instead (`$1` to `$6`) are shown as the marks they stand
+for: `!`, `?`, `!!`, `??`, `!?`, `?!`. Other codes, such as position
+assessments, are left out.
+
 Comments in the PGN (`{like this}` after a move) are shown under the board
 when you reach that move. Side lines (`(6... Bxc3+ 7. Nxc3 {...})` after a
 move) are written out under the board, with their notes and any side lines
