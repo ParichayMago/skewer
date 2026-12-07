@@ -1,5 +1,6 @@
 //! Interactive board for stepping through one game in the terminal.
 
+use std::collections::BTreeMap;
 use std::io::{self, IsTerminal, Write};
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -29,13 +30,18 @@ impl Replay {
                 .map_err(|e| format!("the game's FEN tag is invalid: {e}"))?,
             None => Position::default(),
         };
+        Ok(Replay::play(start, &game.moves))
+    }
+
+    /// Plays `sans` from `start`, stopping at the first move that can't be played.
+    fn play(start: Position, sans: &[String]) -> Replay {
         let mut replay = Replay {
             positions: vec![start],
             moves: Vec::new(),
             sans: Vec::new(),
             error: None,
         };
-        for san in &game.moves {
+        for san in sans {
             let pos = replay.positions.last().expect("never empty");
             match pos.parse_san(san) {
                 Ok(mv) => {
@@ -51,11 +57,93 @@ impl Replay {
                 }
             }
         }
-        Ok(replay)
+        replay
     }
 
     pub fn last_ply(&self) -> usize {
         self.moves.len()
+    }
+}
+
+/// A line of play being stepped through: the game itself, or a side line.
+struct LineView {
+    replay: Replay,
+    /// Notes keyed by ply, as in `Game::comments`.
+    comments: BTreeMap<usize, String>,
+    /// Side lines keyed by the ply of the move they replace, as in `Game::variations`.
+    variations: BTreeMap<usize, Vec<Variation>>,
+    ply: usize,
+    /// For a side line, the move it is played instead of, like `19... Bf5`.
+    replaces: Option<String>,
+}
+
+impl LineView {
+    fn main_line(game: &Game, replay: Replay) -> LineView {
+        LineView {
+            replay,
+            comments: game.comments.clone(),
+            variations: game.variations.clone(),
+            ply: 0,
+            replaces: None,
+        }
+    }
+
+    /// A side line played from `start`, the position before the move it replaces.
+    fn side_line(variation: &Variation, start: Position, replaces: String) -> LineView {
+        let mut sans = Vec::new();
+        let mut comments: BTreeMap<usize, String> = BTreeMap::new();
+        let mut variations: BTreeMap<usize, Vec<Variation>> = BTreeMap::new();
+        for node in variation {
+            match node {
+                Node::Move(san) => sans.push(san.clone()),
+                Node::Comment(text) => {
+                    comments
+                        .entry(sans.len())
+                        .and_modify(|c| {
+                            c.push(' ');
+                            c.push_str(text);
+                        })
+                        .or_insert_with(|| text.clone());
+                }
+                Node::Variation(inner) => {
+                    variations
+                        .entry(sans.len())
+                        .or_default()
+                        .push(inner.clone());
+                }
+            }
+        }
+        let replay = Replay::play(start, &sans);
+        LineView {
+            ply: replay.last_ply().min(1),
+            replay,
+            comments,
+            variations,
+            replaces: Some(replaces),
+        }
+    }
+
+    fn comment(&self, ply: usize) -> Option<&str> {
+        self.comments.get(&ply).map(String::as_str)
+    }
+
+    fn variations_at(&self, ply: usize) -> &[Variation] {
+        self.variations.get(&ply).map_or(&[], Vec::as_slice)
+    }
+
+    /// Where the side lines at the current ply start: the position before the
+    /// move they replace.
+    fn branch_position(&self) -> &Position {
+        &self.replay.positions[self.ply.saturating_sub(1)]
+    }
+
+    /// The move that led to the current position, like `12. Nf3`.
+    fn current_label(&self) -> Option<String> {
+        let ply = self.ply.checked_sub(1)?;
+        Some(move_label(
+            &self.replay.positions[ply],
+            &self.replay.sans[ply],
+        ))
     }
 }
 
@@ -76,7 +164,9 @@ pub enum Action {
     Start,
     End,
     Flip,
-    /// Close this game.
+    /// Step into the side line with this index (0 = the first) at the current move.
+    SideLine(usize),
+    /// Leave the side line, or close the game if not in one.
     Quit,
     /// Leave the program, from wherever it is.
     Exit,
@@ -92,6 +182,8 @@ pub fn action_for(key: KeyEvent) -> Option<Action> {
         KeyCode::Up | KeyCode::Home | KeyCode::Char('g') => Action::Start,
         KeyCode::Down | KeyCode::End | KeyCode::Char('G') => Action::End,
         KeyCode::Char('f') => Action::Flip,
+        KeyCode::Enter => Action::SideLine(0),
+        KeyCode::Char(c @ '1'..='9') => Action::SideLine(c as usize - '1' as usize),
         KeyCode::Char('q') | KeyCode::Esc => Action::Quit,
         _ => return None,
     })
@@ -173,8 +265,8 @@ const NOTE_MARK: &str = "*";
 
 pub struct Viewer<'a> {
     game: &'a Game,
-    replay: Replay,
-    ply: usize,
+    /// The game, then each side line stepped into from the one before.
+    lines: Vec<LineView>,
     flipped: bool,
     ascii: bool,
     /// What `q` does, for the help line.
@@ -185,8 +277,7 @@ impl<'a> Viewer<'a> {
     pub fn new(game: &'a Game, replay: Replay, ascii: bool) -> Viewer<'a> {
         Viewer {
             game,
-            replay,
-            ply: 0,
+            lines: vec![LineView::main_line(game, replay)],
             flipped: false,
             ascii,
             quit_label: "quit",
@@ -199,50 +290,82 @@ impl<'a> Viewer<'a> {
         self
     }
 
+    /// The line being stepped through.
+    fn line(&self) -> &LineView {
+        self.lines.last().expect("the game is always there")
+    }
+
+    fn in_side_line(&self) -> bool {
+        self.lines.len() > 1
+    }
+
     /// Applies an action; returns false when the viewer should close.
     pub fn handle(&mut self, action: Action) -> bool {
+        let line = self.lines.last_mut().expect("the game is always there");
+        let last = line.replay.last_ply();
         match action {
-            Action::Next => self.ply = (self.ply + 1).min(self.replay.last_ply()),
-            Action::Prev => self.ply = self.ply.saturating_sub(1),
-            Action::Start => self.ply = 0,
-            Action::End => self.ply = self.replay.last_ply(),
+            Action::Next => line.ply = (line.ply + 1).min(last),
+            Action::Prev => line.ply = line.ply.saturating_sub(1),
+            Action::Start => line.ply = 0,
+            Action::End => line.ply = last,
             Action::Flip => self.flipped = !self.flipped,
+            Action::SideLine(index) => {
+                if let Some(variation) = line.variations_at(line.ply).get(index) {
+                    let replaces = line
+                        .current_label()
+                        .unwrap_or_else(|| "the first move".into());
+                    let side =
+                        LineView::side_line(variation, line.branch_position().clone(), replaces);
+                    self.lines.push(side);
+                }
+            }
+            Action::Quit if self.in_side_line() => {
+                self.lines.pop();
+            }
             Action::Quit | Action::Exit => return false,
         }
         true
     }
 
     pub fn frame(&self, width: usize, height: usize) -> Vec<Line> {
-        let mut below = vec![Vec::new(), self.status()];
+        let line = self.line();
+        let mut below = vec![Vec::new()];
+        if self.in_side_line() {
+            below.push(self.side_line_context());
+        }
+        below.push(self.status());
         let text_width = width.clamp(20, NOTE_WIDTH);
-        if let Some(note) = self.game.comment(self.ply) {
+        if let Some(note) = line.comment(line.ply) {
             below.extend(wrap_words(&note_words(note), text_width));
         }
-        // Side lines replace the move just played, so they start from the
-        // position before it.
-        let before = &self.replay.positions[self.ply.saturating_sub(1)];
-        for variation in self.game.variations_at(self.ply) {
-            let mut words = vec![("Side".to_string(), DIM), ("line:".to_string(), DIM)];
+        let before = line.branch_position();
+        let side_lines = line.variations_at(line.ply);
+        for (i, variation) in side_lines.iter().enumerate() {
+            let label = if side_lines.len() == 1 {
+                "line:".to_string()
+            } else {
+                format!("line {}:", i + 1)
+            };
+            let mut words = vec![("Side".to_string(), DIM), (label, DIM)];
             variation_words(variation, (before.fullmove_number, before.turn), &mut words);
             below.extend(wrap_words(&words, text_width));
         }
-        if let Some(error) = &self.replay.error {
+        if let Some(error) = &line.replay.error {
             let style = Style {
                 fg: Some(TermColor::Red),
                 ..Style::default()
             };
+            let what = if self.in_side_line() {
+                "side line"
+            } else {
+                "game"
+            };
             below.push(vec![span(
-                format!("{error} Showing the game up to there."),
+                format!("{error} Showing the {what} up to there."),
                 style,
             )]);
         }
-        below.push(vec![span(
-            format!(
-                "←/→ move   ↑/↓ start/end   f flip board   q {}",
-                self.quit_label
-            ),
-            DIM,
-        )]);
+        below.push(vec![span(self.help(side_lines.len()), DIM)]);
 
         let mut lines = vec![self.title(), Vec::new()];
         let list_rows = BOARD_ROWS.max(height.saturating_sub(lines.len() + below.len()));
@@ -280,9 +403,42 @@ impl<'a> Viewer<'a> {
         line
     }
 
+    fn help(&self, side_lines: usize) -> String {
+        let mut help = "←/→ move   ↑/↓ start/end   f flip board".to_string();
+        match side_lines {
+            0 => {}
+            1 => help.push_str("   Enter step into side line"),
+            n => help.push_str(&format!("   1-{} step into a side line", n.min(9))),
+        }
+        match self.lines.len() {
+            1 => help.push_str(&format!("   q {}", self.quit_label)),
+            2 => help.push_str("   Esc back to the game"),
+            _ => help.push_str("   Esc back to the outer side line"),
+        }
+        help
+    }
+
+    /// Which side line is being shown, e.g. `Side line instead of 19... Bf5`.
+    fn side_line_context(&self) -> Line {
+        let path: Vec<&str> = self.lines[1..]
+            .iter()
+            .filter_map(|l| l.replaces.as_deref())
+            .collect();
+        let style = Style {
+            fg: Some(TermColor::Yellow),
+            bold: true,
+            ..Style::default()
+        };
+        vec![span(
+            format!("Side line instead of {}", path.join(", then instead of ")),
+            style,
+        )]
+    }
+
     fn board_lines(&self) -> Vec<Line> {
-        let pos = &self.replay.positions[self.ply];
-        let last = self.ply.checked_sub(1).map(|i| self.replay.moves[i]);
+        let line = self.line();
+        let pos = &line.replay.positions[line.ply];
+        let last = line.ply.checked_sub(1).map(|i| line.replay.moves[i]);
         let order = |i: u8| if self.flipped { i } else { 7 - i };
         let mut lines = Vec::new();
         for row in 0..8 {
@@ -322,8 +478,9 @@ impl<'a> Viewer<'a> {
     /// in view and highlighted.
     fn move_list(&self, max_rows: usize) -> Vec<Line> {
         // (move number, white's ply, black's ply)
+        let line = self.line();
         let mut rows: Vec<(u32, Option<usize>, Option<usize>)> = Vec::new();
-        let played = &self.replay.positions[..self.replay.last_ply()];
+        let played = &line.replay.positions[..line.replay.last_ply()];
         for (ply, before) in played.iter().enumerate() {
             match (before.turn, rows.last_mut()) {
                 (Color::Black, Some(row)) if row.2.is_none() => row.2 = Some(ply),
@@ -331,7 +488,7 @@ impl<'a> Viewer<'a> {
                 (Color::White, _) => rows.push((before.fullmove_number, Some(ply), None)),
             }
         }
-        let current = self.ply.checked_sub(1);
+        let current = line.ply.checked_sub(1);
         let current_row = current
             .and_then(|c| rows.iter().position(|r| r.1 == Some(c) || r.2 == Some(c)))
             .unwrap_or(0);
@@ -347,9 +504,8 @@ impl<'a> Viewer<'a> {
                 bold: is_current,
                 ..Style::default()
             };
-            let mut spans = vec![span(self.replay.sans[ply].clone(), style)];
-            if self.game.comment(ply + 1).is_some() || !self.game.variations_at(ply + 1).is_empty()
-            {
+            let mut spans = vec![span(line.replay.sans[ply].clone(), style)];
+            if line.comment(ply + 1).is_some() || !line.variations_at(ply + 1).is_empty() {
                 spans.push(span(NOTE_MARK, DIM));
             }
             spans
@@ -369,18 +525,17 @@ impl<'a> Viewer<'a> {
     }
 
     fn status(&self) -> Line {
-        let pos = &self.replay.positions[self.ply];
-        let total = self.replay.last_ply();
-        let mut line = if self.ply == 0 {
-            vec![span("Start position", BOLD)]
+        let view = self.line();
+        let pos = &view.replay.positions[view.ply];
+        let total = view.replay.last_ply();
+        let start = if self.in_side_line() {
+            "Before the side line"
         } else {
-            let before = &self.replay.positions[self.ply - 1];
-            vec![span(
-                move_label(before, &self.replay.sans[self.ply - 1]),
-                BOLD,
-            )]
+            "Start position"
         };
-        line.push(span(format!("   ply {}/{total}", self.ply), DIM));
+        let label = view.current_label().unwrap_or_else(|| start.to_string());
+        let mut line = vec![span(label, BOLD)];
+        line.push(span(format!("   ply {}/{total}", view.ply), DIM));
 
         let to_move = match pos.turn {
             Color::White => "White",
@@ -394,7 +549,7 @@ impl<'a> Viewer<'a> {
             (false, false) => format!("{to_move} to move"),
         };
         line.push(plain(format!("   {state}")));
-        let at_end = self.ply == total && self.replay.error.is_none();
+        let at_end = !self.in_side_line() && view.ply == total && view.replay.error.is_none();
         if at_end && let Some(result) = self.game.result().filter(|r| *r != "*") {
             line.push(span(format!("   Result {result}"), BOLD));
         }
@@ -686,15 +841,15 @@ mod tests {
         let (game, replay) = viewer_for("1. e4 e5 *");
         let mut v = Viewer::new(&game, replay, true);
         v.handle(Action::Prev);
-        assert_eq!(v.ply, 0);
+        assert_eq!(v.line().ply, 0);
         v.handle(Action::Next);
         v.handle(Action::Next);
         v.handle(Action::Next);
-        assert_eq!(v.ply, 2);
+        assert_eq!(v.line().ply, 2);
         v.handle(Action::Start);
-        assert_eq!(v.ply, 0);
+        assert_eq!(v.line().ply, 0);
         v.handle(Action::End);
-        assert_eq!(v.ply, 2);
+        assert_eq!(v.line().ply, 2);
         assert!(!v.handle(Action::Quit));
     }
 
@@ -710,6 +865,12 @@ mod tests {
             action_for(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
             Some(Action::Exit)
         );
+        assert_eq!(action_for(key(KeyCode::Enter)), Some(Action::SideLine(0)));
+        assert_eq!(
+            action_for(key(KeyCode::Char('2'))),
+            Some(Action::SideLine(1))
+        );
+        assert_eq!(action_for(key(KeyCode::Char('0'))), None);
         assert_eq!(action_for(key(KeyCode::Char('x'))), None);
     }
 
@@ -835,6 +996,126 @@ mod tests {
         assert_eq!(lines, ["1... c5 2. Nf3", "d6 3. d4"]);
     }
 
+    const ATTACK: &str = "[FEN \"r1bq1rk1/ppp2ppp/3b1n2/8/8/2N2P2/PPP3PP/R1BQ1RK1 b - - 0 19\"]\n\
+        19... Bf5 (19... Bxh2+ 20. Kxh2 Ng4+ 21. fxg4 Qh4+ 22. Kg1 {only a draw}) 20. Qe2 *";
+
+    fn lines_of(v: &Viewer) -> Vec<String> {
+        v.frame(80, 30).iter().map(text).collect()
+    }
+
+    fn piece(v: &Viewer, sq: &str) -> Option<(Color, Role)> {
+        let file = sq.as_bytes()[0] - b'a';
+        let rank = sq.as_bytes()[1] - b'1';
+        let line = v.line();
+        line.replay.positions[line.ply]
+            .piece_at(rank * 8 + file)
+            .map(|p| (p.color, p.role))
+    }
+
+    #[test]
+    fn step_into_a_side_line_and_back() {
+        let (game, replay) = viewer_for(ATTACK);
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::Next);
+        let main = lines_of(&v);
+        assert_eq!(main[12], "19... Bf5   ply 1/2   White to move");
+        assert!(main.last().unwrap().contains("Enter step into side line"));
+
+        v.handle(Action::SideLine(0));
+        let side = lines_of(&v);
+        assert_eq!(side[12], "Side line instead of 19... Bf5");
+        assert_eq!(side[13], "19... Bxh2+   ply 1/6   White is in check");
+        assert!(side.last().unwrap().ends_with("Esc back to the game"));
+        assert_eq!(piece(&v, "h2"), Some((Color::Black, Role::Bishop)));
+        assert!(side[2].contains("19. ...      Bxh2+"), "{}", side[2]);
+
+        for _ in 0..10 {
+            v.handle(Action::Next);
+        }
+        let end = lines_of(&v);
+        assert_eq!(end[13], "22. Kg1   ply 6/6   Black to move");
+        assert_eq!(end[14], "only a draw");
+        assert_eq!(piece(&v, "h4"), Some((Color::Black, Role::Queen)));
+        assert_eq!(piece(&v, "g1"), Some((Color::White, Role::King)));
+
+        v.handle(Action::Start);
+        assert_eq!(
+            lines_of(&v)[13],
+            "Before the side line   ply 0/6   Black to move"
+        );
+        assert_eq!(piece(&v, "d6"), Some((Color::Black, Role::Bishop)));
+
+        // Back in the game, at the move where we left it.
+        assert!(v.handle(Action::Quit));
+        assert_eq!(lines_of(&v)[12], "19... Bf5   ply 1/2   White to move");
+        assert_eq!(piece(&v, "f5"), Some((Color::Black, Role::Bishop)));
+        assert!(!v.handle(Action::Quit));
+    }
+
+    #[test]
+    fn side_lines_inside_side_lines() {
+        let (game, replay) =
+            viewer_for("1. e4 e5 (1... c5 2. Nf3 (2. c3 d5 {Alapin}) 2... d6) 2. Nf3 *");
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::Next);
+        v.handle(Action::Next);
+        v.handle(Action::SideLine(0));
+        v.handle(Action::Next);
+        assert_eq!(lines_of(&v)[13], "2. Nf3   ply 2/3   Black to move");
+        v.handle(Action::SideLine(0));
+        let inner = lines_of(&v);
+        assert_eq!(
+            inner[12],
+            "Side line instead of 1... e5, then instead of 2. Nf3"
+        );
+        assert_eq!(inner[13], "2. c3   ply 1/2   Black to move");
+        assert!(
+            inner
+                .last()
+                .unwrap()
+                .ends_with("Esc back to the outer side line")
+        );
+        v.handle(Action::Next);
+        assert_eq!(lines_of(&v)[14], "Alapin");
+
+        v.handle(Action::Quit);
+        assert_eq!(lines_of(&v)[13], "2. Nf3   ply 2/3   Black to move");
+        v.handle(Action::Quit);
+        assert_eq!(lines_of(&v)[12], "1... e5   ply 2/3   White to move");
+    }
+
+    #[test]
+    fn a_wrong_move_in_a_side_line_is_reported() {
+        let (game, replay) = viewer_for("1. e4 e5 (1... c5 2. Nf3 Nf3) 2. Nf3 *");
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::Next);
+        v.handle(Action::Next);
+        v.handle(Action::SideLine(0));
+        v.handle(Action::End);
+        let lines = lines_of(&v);
+        assert_eq!(lines[13], "2. Nf3   ply 2/2   Black to move");
+        assert!(
+            lines[14].starts_with("Couldn't play 2... Nf3:")
+                && lines[14].ends_with("Showing the side line up to there."),
+            "{}",
+            lines[14]
+        );
+    }
+
+    #[test]
+    fn side_line_keys_do_nothing_where_there_is_none() {
+        let (game, replay) = viewer_for(ATTACK);
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::SideLine(0));
+        v.handle(Action::Next);
+        v.handle(Action::SideLine(3));
+        assert!(!v.in_side_line());
+        v.handle(Action::Next);
+        v.handle(Action::SideLine(0));
+        assert!(!v.in_side_line());
+        assert!(!lines_of(&v).last().unwrap().contains("side line"));
+    }
+
     #[test]
     fn side_line_numbering_and_nesting() {
         let words = |pgn: &str, start| -> String {
@@ -863,8 +1144,16 @@ mod tests {
         v.handle(Action::Next);
         v.handle(Action::Next);
         let lines: Vec<String> = v.frame(80, 30).iter().map(text).collect();
-        assert_eq!(lines[13], "Side line: 1... c5");
-        assert_eq!(lines[14], "Side line: 1... e6 French");
+        assert_eq!(lines[13], "Side line 1: 1... c5");
+        assert_eq!(lines[14], "Side line 2: 1... e6 French");
+        assert!(
+            lines[15].contains("1-2 step into a side line"),
+            "{}",
+            lines[15]
+        );
+        v.handle(Action::SideLine(1));
+        let lines: Vec<String> = v.frame(80, 30).iter().map(text).collect();
+        assert_eq!(lines[13], "1... e6   ply 1/1   White to move");
     }
 
     #[test]

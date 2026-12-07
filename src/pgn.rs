@@ -34,11 +34,6 @@ pub enum Node {
 }
 
 impl Game {
-    /// The comment shown after `ply` moves have been played (0 = before the first move).
-    pub fn comment(&self, ply: usize) -> Option<&str> {
-        self.comments.get(&ply).map(String::as_str)
-    }
-
     fn add_comment(&mut self, raw: &str) {
         let text = clean_comment(raw);
         if text.is_empty() {
@@ -51,11 +46,6 @@ impl Game {
                 existing.push_str(&text);
             })
             .or_insert(text);
-    }
-
-    /// The side lines offered instead of main-line move `ply` (1 = the first move).
-    pub fn variations_at(&self, ply: usize) -> &[Variation] {
-        self.variations.get(&ply).map_or(&[], Vec::as_slice)
     }
 
     /// Closes a side line; it belongs to the enclosing one, or to the game if
@@ -318,6 +308,19 @@ fn read_tag(input: &str, mut i: usize) -> (Option<(String, String)>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Lookups for tests; the viewer reads `comments` and `variations` directly.
+    impl Game {
+        /// The comment shown after `ply` moves have been played (0 = before the first move).
+        pub fn comment(&self, ply: usize) -> Option<&str> {
+            self.comments.get(&ply).map(String::as_str)
+        }
+
+        /// The side lines offered instead of main-line move `ply` (1 = the first move).
+        pub fn variations_at(&self, ply: usize) -> &[Variation] {
+            self.variations.get(&ply).map_or(&[], Vec::as_slice)
+        }
+    }
 
     #[test]
     fn reads_tags_and_moves() {

@@ -27,12 +27,14 @@ Keys while looking at a game:
 | → / ← | next / previous move |
 | ↑ / ↓ (or Home / End) | start / end of the game |
 | f | flip the board |
-| q, Esc | back to the list (or quit, if opened by number) |
+| Enter (or 1–9 when there are several) | step into the side line at this move |
+| q, Esc | out of a side line, back to the game where you left it; in the game, back to the list (or quit, if opened by number) |
 
 Comments in the PGN (`{like this}` after a move) are shown under the board
 when you reach that move. Side lines (`(6... Bxc3+ 7. Nxc3 {...})` after a
 move) are written out under the board, with their notes and any side lines
-inside them, when you're on the move they're an alternative to. Moves with a
+inside them, when you're on the move they're an alternative to. Press Enter to play
+the side line through on the board, and Esc to come back. Moves with a
 comment or a side line are marked `*` in the move list. Clock and engine data that sites store in comments (`[%clk ...]`,
 `[%eval ...]`) is left out.
 
