@@ -20,7 +20,7 @@ Usage:
   skewer show <FILE.pgn> [NUMBER] [--ascii]
   skewer find <FOLDER|FILE.pgn>... [--opponent <NAME>] [--opening <NAME>]
               [--position <MOVES>] [--result <RESULT>] [--colour <COLOUR>]
-              [--in <DATE>] [--since <DATE>] [--until <DATE>]
+              [--in <DATE>] [--since <DATE>] [--until <DATE>] [--print] [--ascii]
   skewer me <FOLDER> [NAME...] [--forget <NAME>...]
 
 Commands:
@@ -29,7 +29,9 @@ Commands:
           NUMBER (the # in `skewer list`) it opens that game straight away.
           --ascii draws pieces as letters.
   find    Find games across a folder of PGN files (or the files given),
-          oldest first. Give one or more of:
+          oldest first, and list them to step through as `show` does.
+          --print prints the list instead (as it does when the output
+          isn't a terminal). Give one or more of:
             --opponent NAME   games against NAME. Each word of NAME must be a
                               whole word of the player's name; case and order
                               don't matter, so \"hargreaves\" finds
@@ -96,7 +98,7 @@ fn show(args: &[String]) -> Result<(), String> {
     let game = match (number, games.len()) {
         (_, 0) => return Err(format!("{path}: no games found")),
         (None, 1) => &games[0],
-        (None, _) => return browser::run(path, &games, ascii),
+        (None, _) => return browser::run(browser::Browser::new(path, &games), ascii),
         (Some(n), count) => games.get(n - 1).ok_or(format!(
             "{path} has {count} game{}, so there's no game {n}",
             if count == 1 { "" } else { "s" }
@@ -110,11 +112,17 @@ fn find(args: &[String]) -> ExitCode {
     let mut position = None;
     let today = dates::today();
     let (mut used_in, mut used_since_or_until) = (false, false);
+    let (mut print, mut ascii) = (false, false);
     let mut paths = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         if !arg.starts_with("--") {
             paths.push(arg.clone());
+            continue;
+        }
+        if arg == "--print" || arg == "--ascii" {
+            print |= arg == "--print";
+            ascii |= arg == "--ascii";
             continue;
         }
         let (option, inline) = match arg.split_once('=') {
@@ -232,7 +240,15 @@ fn find(args: &[String]) -> ExitCode {
     }
 
     let results = search::find(&files, &filter);
-    print!("{}", render_found(&results, &filter, files.len()));
+    let interactive = !print && !results.found.is_empty() && viewer::check_terminal().is_ok();
+    if interactive {
+        if let Err(err) = browse_found(&results, &filter, ascii) {
+            eprintln!("skewer: {err}");
+            return ExitCode::FAILURE;
+        }
+    } else {
+        print!("{}", render_found(&results, &filter, files.len()));
+    }
     if failed {
         ExitCode::FAILURE
     } else {
@@ -306,82 +322,164 @@ fn count(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
-    let (one, many) = match filter.outcome {
-        None => ("game", "games"),
-        Some(Outcome::Win) => ("win", "wins"),
-        Some(Outcome::Draw) => ("draw", "draws"),
-        Some(Outcome::Loss) => ("loss", "losses"),
-    };
-    let colour = match filter.colour {
-        None => "",
-        Some(Colour::White) => " with White",
-        Some(Colour::Black) => " with Black",
-    };
-    // What was asked for besides the colour and result.
-    let reaching = filter
-        .position
-        .map(|t| format!(" reaching the position after {}", t.label))
-        .unwrap_or_default();
-    let about = format!(
-        "{}{}{}",
-        filter
-            .opponent
-            .map(|name| format!(" against \"{name}\""))
-            .unwrap_or_default(),
-        filter
-            .opening
-            .map(|name| format!(" in an opening matching \"{name}\""))
-            .unwrap_or_default(),
-        reaching
-    );
-    let when = filter.dates.map(|r| r.describe()).unwrap_or_default();
-    let found = &results.found;
+/// The words for what a search asked for, used to describe what it found.
+struct Wording {
+    /// "game" and "games", or "win" and "wins" and so on.
+    one: &'static str,
+    many: &'static str,
+    /// " with White", or empty.
+    colour: &'static str,
+    /// The opponent, opening and position asked for: " against "x" in an
+    /// opening matching "y" reaching the position after 6... d6".
+    about: String,
+    /// " in November 2026", or empty.
+    when: String,
+}
 
+impl Wording {
+    fn new(filter: &Filter) -> Wording {
+        let (one, many) = match filter.outcome {
+            None => ("game", "games"),
+            Some(Outcome::Win) => ("win", "wins"),
+            Some(Outcome::Draw) => ("draw", "draws"),
+            Some(Outcome::Loss) => ("loss", "losses"),
+        };
+        let colour = match filter.colour {
+            None => "",
+            Some(Colour::White) => " with White",
+            Some(Colour::Black) => " with Black",
+        };
+        let mut about = String::new();
+        if let Some(name) = filter.opponent {
+            about.push_str(&format!(" against \"{name}\""));
+        }
+        if let Some(name) = filter.opening {
+            about.push_str(&format!(" in an opening matching \"{name}\""));
+        }
+        if let Some(target) = filter.position {
+            about.push_str(&format!(" reaching the position after {}", target.label));
+        }
+        Wording {
+            one,
+            many,
+            colour,
+            about,
+            when: filter.dates.map(|r| r.describe()).unwrap_or_default(),
+        }
+    }
+}
+
+/// Names with how many games each was in.
+type Counts<'a> = Vec<(&'a str, usize)>;
+
+/// A line saying what was found, such as "3 losses with Black against
+/// caro_can in November 2026", and the lists of players and openings to show
+/// under it when more than one matched.
+fn summary<'a>(
+    found: &[search::Found<'a>],
+    filter: &Filter,
+    w: &Wording,
+) -> (String, Vec<(&'static str, Counts<'a>)>) {
+    let mut line = format!("{}{}", count(found.len(), w.one, w.many), w.colour);
+    let mut lists = Vec::new();
+    if let Some(query) = filter.opponent {
+        match search::opponents(found, query).as_slice() {
+            [] => {}
+            [(name, _)] => line.push_str(&format!(" against {name}")),
+            names => {
+                line.push_str(&format!(
+                    " against {} players matching \"{query}\"",
+                    names.len()
+                ));
+                lists.push(("Players", names.to_vec()));
+            }
+        }
+    }
+    if let Some(query) = filter.opening {
+        match search::openings(found).as_slice() {
+            [] => {}
+            [(name, _)] => line.push_str(&format!(" in the {name}")),
+            names => {
+                line.push_str(&format!(
+                    " in {} openings matching \"{query}\"",
+                    names.len()
+                ));
+                lists.push(("Openings", names.to_vec()));
+            }
+        }
+    }
+    if let Some(target) = filter.position {
+        line.push_str(&format!(" reaching the position after {}", target.label));
+    }
+    line.push_str(&w.when);
+    (line, lists)
+}
+
+/// Why games were left out of what a search found.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LeftOut {
+    /// skewer couldn't tell which player was you.
+    NotSureWhichIsYou,
+    /// The game's date is missing or incomplete.
+    Undated,
+}
+
+/// Which games were left out, and why: a heading for each reason, with the
+/// games it applies to.
+fn left_out_notes<'r, 'a>(
+    results: &'r Results<'a>,
+    w: &Wording,
+) -> Vec<(LeftOut, String, &'r [search::Found<'a>])> {
+    let mut notes = Vec::new();
+    if !results.unsure.is_empty() {
+        notes.push((
+            LeftOut::NotSureWhichIsYou,
+            format!(
+                "Left out {}{}{} where skewer can't tell which player is you",
+                count(results.unsure.len(), "game", "games"),
+                w.about,
+                w.when
+            ),
+            results.unsure.as_slice(),
+        ));
+    }
+    if !results.undated.is_empty() {
+        notes.push((
+            LeftOut::Undated,
+            format!(
+                "Left out {}{}{} with no date, or not enough of one to tell",
+                count(results.undated.len(), w.one, w.many),
+                w.colour,
+                w.about
+            ),
+            results.undated.as_slice(),
+        ));
+    }
+    notes
+}
+
+fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
+    let w = Wording::new(filter);
+    let found = &results.found;
     let mut out = String::new();
     if found.is_empty() {
         out.push_str(&format!(
-            "No {many}{colour}{about}{when} ({} searched).\n",
+            "No {}{}{}{} ({} searched).\n",
+            w.many,
+            w.colour,
+            w.about,
+            w.when,
             count(files, "PGN file", "PGN files")
         ));
     } else {
-        let table = table::found_table(found, filter.position.is_some(), filter.opening.is_some());
+        let table = found_table(found, filter);
         out.push_str(&format!("{}\n", table.header));
         for row in &table.rows {
             out.push_str(row);
             out.push('\n');
         }
         out.push('\n');
-        let mut line = format!("{}{colour}", count(found.len(), one, many));
-        let mut lists = Vec::new();
-        if let Some(query) = filter.opponent {
-            match search::opponents(found, query).as_slice() {
-                [] => {}
-                [(name, _)] => line.push_str(&format!(" against {name}")),
-                names => {
-                    line.push_str(&format!(
-                        " against {} players matching \"{query}\"",
-                        names.len()
-                    ));
-                    lists.push(("Players", names.to_vec()));
-                }
-            }
-        }
-        if let Some(query) = filter.opening {
-            match search::openings(found).as_slice() {
-                [] => {}
-                [(name, _)] => line.push_str(&format!(" in the {name}")),
-                names => {
-                    line.push_str(&format!(
-                        " in {} openings matching \"{query}\"",
-                        names.len()
-                    ));
-                    lists.push(("Openings", names.to_vec()));
-                }
-            }
-        }
-        line.push_str(&reaching);
-        line.push_str(&when);
+        let (line, lists) = summary(found, filter, &w);
         let list = |names: &[(&str, usize)]| {
             let width = names
                 .iter()
@@ -408,25 +506,41 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
         }
     }
 
-    if !results.unsure.is_empty() {
-        out.push_str(&format!(
-            "\nLeft out {}{about}{when} where skewer can't tell which player is you:\n",
-            count(results.unsure.len(), "game", "games")
-        ));
-        out.push_str(&left_out(&results.unsure, false));
-        let folder = me::folder_of(results.unsure[0].path).display().to_string();
-        out.push_str(&format!(
-            "If one of these names is you, add it with `skewer me {folder} \"NAME\"`.\n"
-        ));
-    }
-    if !results.undated.is_empty() {
-        out.push_str(&format!(
-            "\nLeft out {}{colour}{about} with no date, or not enough of one to tell:\n",
-            count(results.undated.len(), one, many)
-        ));
-        out.push_str(&left_out(&results.undated, true));
+    for (why, heading, games) in left_out_notes(results, &w) {
+        out.push_str(&format!("\n{heading}:\n"));
+        out.push_str(&left_out(games, why == LeftOut::Undated));
+        if why == LeftOut::NotSureWhichIsYou {
+            let folder = me::folder_of(games[0].path).display().to_string();
+            out.push_str(&format!(
+                "If one of these names is you, add it with `skewer me {folder} \"NAME\"`.\n"
+            ));
+        }
     }
     out
+}
+
+fn found_table(found: &[search::Found], filter: &Filter) -> table::Table {
+    table::found_table(found, filter.position.is_some(), filter.opening.is_some())
+}
+
+/// The found games in the list `skewer show` uses, to step through them.
+fn browse_found(results: &Results, filter: &Filter, ascii: bool) -> Result<(), String> {
+    browser::run(found_browser(results, filter), ascii)
+}
+
+fn found_browser<'a>(results: &Results<'a>, filter: &Filter) -> browser::Browser<'a> {
+    let w = Wording::new(filter);
+    let (title, _) = summary(&results.found, filter, &w);
+    let notes = left_out_notes(results, &w)
+        .into_iter()
+        .map(|(_, heading, _)| format!("{heading}; --print lists them."))
+        .collect();
+    browser::Browser::found(
+        title,
+        &results.found,
+        found_table(&results.found, filter),
+        notes,
+    )
 }
 
 /// A few lines naming games that were left out, and how many more there are.
@@ -865,6 +979,72 @@ Left out 1 loss with no date, or not enough of one to tell:
   games/online.pgn #4  knightfall - miloreed77  (Date \"\")
 "
         );
+    }
+
+    #[test]
+    fn found_games_can_be_stepped_through_from_a_list() {
+        let today = dates::Day {
+            year: 2026,
+            month: 12,
+            day: 7,
+        };
+        let november = dates::Span::parse("November", today).unwrap();
+        let files = [
+            pgn_file(
+                "games/league.pgn",
+                &["Reed, Milo"],
+                "[Event \"League\"][Date \"2026.11.11\"][White \"caro_can\"][Black \"Reed, Milo\"]\
+                 [Result \"1-0\"] 1. e4 c5 1-0\n\
+                 [Event \"League\"][White \"Patel, Ravi\"][Black \"Reed, Milo\"][Result \"1-0\"] 1. d4 1-0\n",
+            ),
+            pgn_file(
+                "games/online.pgn",
+                &["miloreed77"],
+                "[Event \"Blitz\"][Date \"2026.11.02\"][White \"caro_can\"][Black \"miloreed77\"]\
+                 [Result \"1-0\"] 1. e4 c6 2. d4 d5 1-0\n",
+            ),
+        ];
+        let filter = Filter {
+            outcome: Some(Outcome::Loss),
+            dates: Some(dates::Range {
+                since: Some(november),
+                until: Some(november),
+            }),
+            ..Filter::default()
+        };
+        let results = search::find(&files, &filter);
+        let mut list = found_browser(&results, &filter);
+        let screen = |list: &browser::Browser| -> Vec<String> {
+            list.frame(110, 20)
+                .iter()
+                .map(|l| {
+                    l.iter()
+                        .map(|s| s.text.as_str())
+                        .collect::<String>()
+                        .trim_end()
+                        .to_string()
+                })
+                .collect()
+        };
+        assert_eq!(
+            screen(&list),
+            [
+                "2 losses in November 2026",
+                "",
+                "  Date        White     Black       Result  Moves  Event   File              #",
+                "> 2026.11.02  caro_can  miloreed77  1-0         2  Blitz   games/online.pgn  1",
+                "  2026.11.11  caro_can  Reed, Milo  1-0         1  League  games/league.pgn  1",
+                "",
+                "Left out 1 loss with no date, or not enough of one to tell; --print lists them.",
+                "",
+                "↑/↓ choose   Enter open   q quit",
+            ]
+        );
+        list.handle(browser::ListAction::Down, 20);
+        let game = list.open(false).expect("opens");
+        let board = game.frame(80, 20);
+        let title: String = board[0].iter().map(|s| s.text.as_str()).collect();
+        assert!(title.starts_with("caro_can vs Reed, Milo"), "{title}");
     }
 
     #[test]

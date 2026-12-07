@@ -62,9 +62,15 @@ if your terminal font shows the chess symbols badly.
 ```
 
 `find` searches every `.pgn` file in a folder at once (you can also give
-files, or several folders) and lists the games that fit, oldest first, with
-the file each game is in and its number there, so
-`skewer show games/league.pgn 3` opens it. Give any of:
+files, or several folders) and lists the games that fit, oldest first, in the
+same list `skewer show` uses: move through it with ↑/↓, press Enter to step
+through a game, `q` to come back to the list, and `q` again to quit. Add
+`--ascii` to draw pieces as letters.
+
+With `--print`, or when the output goes to a file or another program, the
+list is printed instead, with the file each game is in and its number there
+(`skewer show games/league.pgn 3` opens it), and with the games that were
+left out named under it. Give any of:
 
 | Option | |
 |---|---|

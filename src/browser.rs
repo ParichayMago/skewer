@@ -4,6 +4,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crossterm::style::Color as TermColor;
 
 use crate::pgn::Game;
+use crate::search::Found;
 use crate::table;
 use crate::viewer::{
     self, Action, BOLD, DIM, Line, Replay, Style, TerminalGuard, Viewer, io_err, plain, span,
@@ -43,32 +44,72 @@ fn list_action_for(key: KeyEvent) -> Option<ListAction> {
 const CHROME_ROWS: usize = 6;
 
 pub struct Browser<'a> {
-    path: &'a str,
-    games: &'a [Game],
+    title: Line,
+    games: Vec<&'a Game>,
+    /// What to call each game in messages: "Game 3", or "league.pgn #3".
+    names: Vec<String>,
     table: table::Table,
+    /// Shown under the list, such as games a search left out.
+    notes: Vec<String>,
     selected: usize,
     /// Shown under the list, e.g. when a game can't be opened.
     message: Option<String>,
 }
 
 impl<'a> Browser<'a> {
-    pub fn new(path: &'a str, games: &'a [Game]) -> Browser<'a> {
+    /// The games in one file.
+    pub fn new(path: &str, games: &'a [Game]) -> Browser<'a> {
+        let count = games.len();
         Browser {
-            path,
-            games,
+            title: vec![
+                span(path, BOLD),
+                span(
+                    format!("   {count} game{}", if count == 1 { "" } else { "s" }),
+                    DIM,
+                ),
+            ],
+            games: games.iter().collect(),
+            names: (1..=count).map(|n| format!("Game {n}")).collect(),
             table: table::game_table(games),
+            notes: Vec::new(),
             selected: 0,
             message: None,
         }
     }
 
-    fn page(height: usize) -> usize {
-        height.saturating_sub(CHROME_ROWS).max(1)
+    /// Games found by a search, shown in `table`, under `title`.
+    pub fn found(
+        title: String,
+        found: &[Found<'a>],
+        table: table::Table,
+        notes: Vec<String>,
+    ) -> Browser<'a> {
+        Browser {
+            title: vec![span(title, BOLD)],
+            games: found.iter().map(|f| f.game).collect(),
+            names: found
+                .iter()
+                .map(|f| format!("{} #{}", f.path.display(), f.number))
+                .collect(),
+            table,
+            notes,
+            selected: 0,
+            message: None,
+        }
+    }
+
+    fn page(&self, height: usize) -> usize {
+        let notes = if self.notes.is_empty() {
+            0
+        } else {
+            self.notes.len() + 1
+        };
+        height.saturating_sub(CHROME_ROWS + notes).max(1)
     }
 
     pub fn handle(&mut self, action: ListAction, height: usize) {
         let last = self.games.len().saturating_sub(1);
-        let page = Self::page(height);
+        let page = self.page(height);
         self.message = None;
         self.selected = match action {
             ListAction::Up => self.selected.saturating_sub(1),
@@ -83,11 +124,14 @@ impl<'a> Browser<'a> {
 
     /// Opens the selected game, or explains why it can't be shown.
     pub fn open(&mut self, ascii: bool) -> Option<Viewer<'a>> {
-        let game = &self.games[self.selected];
+        let game = self.games[self.selected];
         match Replay::new(game) {
             Ok(replay) => Some(Viewer::new(game, replay, ascii).opened_from_list()),
             Err(e) => {
-                self.message = Some(format!("Game {} can't be shown: {e}.", self.selected + 1));
+                self.message = Some(format!(
+                    "{} can't be shown: {e}.",
+                    self.names[self.selected]
+                ));
                 None
             }
         }
@@ -96,19 +140,13 @@ impl<'a> Browser<'a> {
     pub fn frame(&self, width: usize, height: usize) -> Vec<Line> {
         let count = self.games.len();
         let mut lines = vec![
-            vec![
-                span(self.path, BOLD),
-                span(
-                    format!("   {count} game{}", if count == 1 { "" } else { "s" }),
-                    DIM,
-                ),
-            ],
+            self.title.clone(),
             Vec::new(),
             vec![span(format!("  {}", self.table.header), DIM)],
         ];
 
         // Scroll so the selected game stays in view, near the middle.
-        let shown = count.min(Self::page(height));
+        let shown = count.min(self.page(height));
         let first = self.selected.saturating_sub(shown / 2).min(count - shown);
         for (i, row) in self.table.rows.iter().enumerate().skip(first).take(shown) {
             if i == self.selected {
@@ -126,6 +164,12 @@ impl<'a> Browser<'a> {
         }
 
         lines.push(Vec::new());
+        if !self.notes.is_empty() {
+            for note in &self.notes {
+                lines.push(vec![span(note.clone(), DIM)]);
+            }
+            lines.push(Vec::new());
+        }
         if let Some(message) = &self.message {
             let style = Style {
                 fg: Some(TermColor::Red),
@@ -138,9 +182,8 @@ impl<'a> Browser<'a> {
     }
 }
 
-pub fn run(path: &str, games: &[Game], ascii: bool) -> Result<(), String> {
+pub fn run(mut browser: Browser, ascii: bool) -> Result<(), String> {
     viewer::check_terminal()?;
-    let mut browser = Browser::new(path, games);
     let mut open: Option<Viewer> = None;
 
     let _guard = TerminalGuard::enter().map_err(io_err)?;
@@ -272,6 +315,35 @@ mod tests {
         );
         b.handle(ListAction::Down, 20);
         assert!(b.message.is_none());
+    }
+
+    #[test]
+    fn found_games_are_named_by_file_and_number() {
+        let games = parse_games("[White \"a\"] 1. e4 *\n[FEN \"not a fen\"] 1. e4 *\n");
+        let path = std::path::Path::new("games/league.pgn");
+        let found: Vec<Found> = games
+            .iter()
+            .enumerate()
+            .map(|(i, game)| Found {
+                path,
+                number: i + 1,
+                game,
+                me: None,
+                opening: None,
+                reached: None,
+            })
+            .collect();
+        let table = table::found_table(&found, false, false);
+        let mut b = Browser::found("2 games".to_string(), &found, table, Vec::new());
+        b.handle(ListAction::Last, 20);
+        assert!(b.open(false).is_none());
+        let lines: Vec<String> = b.frame(80, 20).iter().map(text).collect();
+        assert_eq!(lines[0], "2 games");
+        assert!(
+            lines.iter().any(|l| l
+                .starts_with("games/league.pgn #2 can't be shown: the game's FEN tag is invalid")),
+            "{lines:#?}"
+        );
     }
 
     #[test]
