@@ -2,9 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::chess::Position;
 use crate::openings;
-use crate::pgn::Game;
+use crate::pgn::{self, Game};
 use crate::table::known;
+use crate::viewer::{Replay, move_label};
 
 /// A PGN file that has been read, with the names you play under in it (from
 /// the `skewer-me.txt` next to it; empty if there isn't one).
@@ -26,6 +28,9 @@ pub struct Found<'a> {
     /// The game's opening (see `openings::opening`). Only worked out when
     /// searching by opening.
     pub opening: Option<&'a str>,
+    /// The move after which the game reached the position searched for, as
+    /// in `6... d6`. Only worked out when searching by position.
+    pub reached: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +73,50 @@ pub struct Filter<'a> {
     pub outcome: Option<Outcome>,
     /// Matched against the game's opening (see `openings::matches`).
     pub opening: Option<&'a str>,
+    /// A position the game has to reach, by any move order.
+    pub position: Option<&'a Target>,
+}
+
+/// A position to look for, given as moves that lead to it.
+pub struct Target {
+    key: String,
+    /// The last of the moves, as in `6... d6`.
+    pub label: String,
+}
+
+impl Target {
+    /// The position after `moves`, written as in a PGN: `1. e4 c5 2. c3`.
+    pub fn after(moves: &str) -> Result<Target, String> {
+        let line = pgn::parse_games(moves)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
+        if line.moves.is_empty() {
+            return Err(format!("no moves found in \"{moves}\""));
+        }
+        let mut pos = Position::default();
+        let mut label = String::new();
+        for san in &line.moves {
+            label = move_label(&pos, san);
+            let mv = pos
+                .parse_san(san)
+                .map_err(|e| format!("can't play {label} in \"{moves}\": {e}"))?;
+            pos.apply(mv);
+        }
+        Ok(Target {
+            key: pos.key(),
+            label,
+        })
+    }
+
+    /// The move after which `game` first reaches the position, if it does.
+    fn reached_in(&self, game: &Game) -> Option<String> {
+        let replay = Replay::new(game).ok()?;
+        let i = replay.positions[1..]
+            .iter()
+            .position(|p| p.key() == self.key)?;
+        Some(move_label(&replay.positions[i], &replay.sans[i]))
+    }
 }
 
 impl Filter<'_> {
@@ -135,6 +184,7 @@ pub fn find<'a>(files: &'a [PgnFile], filter: &Filter) -> Results<'a> {
                 game,
                 me,
                 opening: filter.opening.and_then(|_| openings::opening(game)),
+                reached: filter.position.and_then(|t| t.reached_in(game)),
             };
             let opponent_fits = filter
                 .opponent
@@ -142,7 +192,8 @@ pub fn find<'a>(files: &'a [PgnFile], filter: &Filter) -> Results<'a> {
             let opening_fits = filter
                 .opening
                 .is_none_or(|q| found.opening.is_some_and(|o| openings::matches(q, o)));
-            if !opponent_fits || !opening_fits {
+            let position_fits = filter.position.is_none() || found.reached.is_some();
+            if !opponent_fits || !opening_fits || !position_fits {
                 continue;
             }
             let Some(me) = me else {
@@ -392,6 +443,7 @@ mod tests {
             colour: Some(Colour::Black),
             outcome: Some(Outcome::Loss),
             opening: None,
+            position: None,
         };
         let results = find(&files, &losses_with_black);
         assert_eq!(listed(&results.found), ["league.pgn 1", "online.pgn 2"]);
@@ -472,6 +524,53 @@ mod tests {
                 ("Sicilian Defense: Dragon Variation, Levenfish Variation", 1)
             ]
         );
+    }
+
+    const ALAPIN: &str = "1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6";
+
+    #[test]
+    fn finds_games_that_reach_a_position_by_any_move_order() {
+        let files = [file(
+            "online.pgn",
+            // The position itself, then by another move order, then a game
+            // that comes close but has ...e6 instead of ...d6, then one that
+            // goes through it and plays on.
+            "[Date \"2026.10.01\"] 1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6 *\n\
+             [Date \"2026.10.02\"] 1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. Nf3 Nc6 5. d4 cxd4 6. cxd4 d6 *\n\
+             [Date \"2026.10.03\"] 1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 e6 *\n\
+             [Date \"2026.10.04\"] 1. e4 c5 2. Nf3 Nc6 3. c3 Nf6 4. e5 Nd5 5. d4 cxd4 6. cxd4 d6 7. Bc4 dxe5 *\n",
+        )];
+        let target = Target::after(ALAPIN).unwrap();
+        assert_eq!(target.label, "6... d6");
+        let filter = Filter {
+            position: Some(&target),
+            ..Filter::default()
+        };
+        let found = find(&files, &filter).found;
+        assert_eq!(
+            listed(&found),
+            ["online.pgn 1", "online.pgn 2", "online.pgn 4"]
+        );
+        assert!(
+            found
+                .iter()
+                .all(|f| f.reached.as_deref() == Some("6... d6"))
+        );
+    }
+
+    #[test]
+    fn the_position_has_to_be_reachable() {
+        assert_eq!(
+            Target::after("1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf4").err(),
+            Some(
+                "can't play 5. Nf4 in \"1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf4\": \
+                 no knight can legally move to f4"
+                    .to_string()
+            )
+        );
+        assert!(Target::after("  ").is_err());
+        // Moves without numbers are fine too.
+        assert_eq!(Target::after("e4 c5 c3").unwrap().label, "2. c3");
     }
 
     #[test]

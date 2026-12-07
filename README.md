@@ -56,6 +56,7 @@ if your terminal font shows the chess symbols badly.
 ./target/release/skewer find games/ --opponent hargreaves
 ./target/release/skewer find games/ --opponent caro_can --result loss --colour black
 ./target/release/skewer find games/ --opening dragon --colour black
+./target/release/skewer find games/ --position "1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6"
 ```
 
 `find` searches every `.pgn` file in a folder at once (you can also give
@@ -67,6 +68,7 @@ the file each game is in and its number there, so
 |---|---|
 | `--opponent NAME` | games against that player |
 | `--opening NAME` | games in an opening with every word of NAME in its name |
+| `--position MOVES` | games that reach the position after MOVES, by any move order |
 | `--result win\|loss\|draw` | how the game went for you |
 | `--colour white\|black` | the colour you played (`--color` works too) |
 
@@ -93,6 +95,16 @@ takes "defence" as "defense" and a plural as the singular: `dragon`,
 `Dragons`, `kings indian` and `grunfeld` all work. `dragon` also finds the
 Accelerated Dragon, since that's in its name. When searching by opening, the
 list gets an Opening column, and the openings found are counted under it.
+
+### Positions
+
+`--position` takes the moves to a position, written as in a PGN (move numbers
+are optional), and finds the games that reach that exact position at any
+point: the same pieces on the same squares, the same side to move and the
+same castling rights. Games that got there by another move order count, and
+games that went on past it count too. The list gets a "Reached at" column with
+the move after which each game got there. If one of the moves can't be
+played, skewer says which.
 
 ### Telling skewer who you are
 

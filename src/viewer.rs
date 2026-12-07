@@ -148,7 +148,7 @@ impl LineView {
 }
 
 /// `12. Nf3` or `12... Nc6`, numbered from the position the move is played in.
-fn move_label(before: &Position, san: &str) -> String {
+pub fn move_label(before: &Position, san: &str) -> String {
     let dots = if before.turn == Color::White {
         "."
     } else {

@@ -11,14 +11,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use pgn::Game;
-use search::{Colour, Filter, Outcome, PgnFile, Results};
+use search::{Colour, Filter, Outcome, PgnFile, Results, Target};
 
 const USAGE: &str = "\
 Usage:
   skewer list <FILE.pgn>...
   skewer show <FILE.pgn> [NUMBER] [--ascii]
   skewer find <FOLDER|FILE.pgn>... [--opponent <NAME>] [--opening <NAME>]
-              [--result <RESULT>] [--colour <COLOUR>]
+              [--position <MOVES>] [--result <RESULT>] [--colour <COLOUR>]
   skewer me <FOLDER> [NAME...] [--forget <NAME>...]
 
 Commands:
@@ -36,6 +36,8 @@ Commands:
                               NAME, e.g. \"dragon\" or \"caro-kann advance\".
                               Taken from the game's Opening tag, or worked
                               out from the moves when there isn't one.
+            --position MOVES  games that reach the position after MOVES,
+                              e.g. \"1. e4 c5 2. c3 Nf6\", by any move order
             --result RESULT   how the game went for you: win, loss or draw
             --colour COLOUR   the colour you played: white or black
           --result and --colour need your names (see `skewer me`).
@@ -98,6 +100,7 @@ fn show(args: &[String]) -> Result<(), String> {
 
 fn find(args: &[String]) -> ExitCode {
     let mut filter = Filter::default();
+    let mut position = None;
     let mut paths = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -109,7 +112,16 @@ fn find(args: &[String]) -> ExitCode {
             Some((option, value)) => (option, Some(value)),
             None => (arg.as_str(), None),
         };
-        if !["--opponent", "--opening", "--result", "--colour", "--color"].contains(&option) {
+        if ![
+            "--opponent",
+            "--opening",
+            "--position",
+            "--result",
+            "--colour",
+            "--color",
+        ]
+        .contains(&option)
+        {
             return find_error(&format!("unknown option {arg}"));
         }
         let Some(value) = inline.or_else(|| rest.next().map(String::as_str)) else {
@@ -118,6 +130,7 @@ fn find(args: &[String]) -> ExitCode {
         match option {
             "--opponent" => filter.opponent = Some(value),
             "--opening" => filter.opening = Some(value),
+            "--position" => position = Some(value),
             "--result" => match parse_outcome(value) {
                 Some(outcome) => filter.outcome = Some(outcome),
                 None => {
@@ -134,8 +147,19 @@ fn find(args: &[String]) -> ExitCode {
     }
     filter.opponent = filter.opponent.filter(|n| !n.trim().is_empty());
     filter.opening = filter.opening.filter(|n| !n.trim().is_empty());
-    if filter.opponent.is_none() && filter.opening.is_none() && !filter.needs_me() {
-        return find_error("say what to look for with --opponent, --opening, --result or --colour");
+    let target = match position.map(Target::after).transpose() {
+        Ok(target) => target,
+        Err(err) => return find_error(&format!("--position: {err}")),
+    };
+    filter.position = target.as_ref();
+    if filter.opponent.is_none()
+        && filter.opening.is_none()
+        && filter.position.is_none()
+        && !filter.needs_me()
+    {
+        return find_error(
+            "say what to look for with --opponent, --opening, --position, --result or --colour",
+        );
     }
     if paths.is_empty() {
         return find_error("give a folder or PGN files to search");
@@ -257,8 +281,12 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
         Some(Colour::Black) => " with Black",
     };
     // What was asked for besides the colour and result.
+    let reaching = filter
+        .position
+        .map(|t| format!(" reaching the position after {}", t.label))
+        .unwrap_or_default();
     let about = format!(
-        "{}{}",
+        "{}{}{}",
         filter
             .opponent
             .map(|name| format!(" against \"{name}\""))
@@ -266,7 +294,8 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
         filter
             .opening
             .map(|name| format!(" in an opening matching \"{name}\""))
-            .unwrap_or_default()
+            .unwrap_or_default(),
+        reaching
     );
     let found = &results.found;
 
@@ -277,7 +306,7 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
             count(files, "PGN file", "PGN files")
         ));
     } else {
-        let table = table::found_table(found, filter.opening.is_some());
+        let table = table::found_table(found, filter.position.is_some(), filter.opening.is_some());
         out.push_str(&format!("{}\n", table.header));
         for row in &table.rows {
             out.push_str(row);
@@ -312,6 +341,7 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
                 }
             }
         }
+        line.push_str(&reaching);
         let list = |names: &[(&str, usize)]| {
             let width = names
                 .iter()
@@ -629,6 +659,7 @@ Date        White             Black             Result   Moves  Event        Fil
             colour: Some(Colour::Black),
             outcome: Some(Outcome::Loss),
             opening: None,
+            position: None,
         };
         assert_eq!(
             render_found(&search::find(&files, &filter), &filter, files.len()),
@@ -701,6 +732,38 @@ Date        White          Black       Result  Moves  Event   File              
         assert!(
             out.ends_with("\n1 game in the Sicilian Defense: Najdorf Variation\n"),
             "{out}"
+        );
+    }
+
+    #[test]
+    fn position_search_says_when_each_game_got_there() {
+        let me = ["Reed, Milo", "miloreed77"];
+        let files = [pgn_file(
+            "games/online.pgn",
+            &me,
+            "[Event \"Blitz\"][Date \"2026.10.01\"][White \"miloreed77\"][Black \"caro_can\"][Result \"1-0\"]\
+             1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6 7. Bc4 1-0\n\
+             [Event \"Blitz\"][Date \"2026.10.02\"][White \"miloreed77\"][Black \"knightfall\"][Result \"0-1\"]\
+             1. e4 c5 2. Nf3 Nc6 3. c3 Nf6 4. e5 Nd5 5. d4 cxd4 6. cxd4 d6 0-1\n\
+             [Event \"Blitz\"][Date \"2026.10.03\"][White \"miloreed77\"][Black \"knightfall\"][Result \"1-0\"]\
+             1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 e6 1-0\n",
+        )];
+        let target =
+            Target::after("1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6").unwrap();
+        let filter = Filter {
+            position: Some(&target),
+            colour: Some(Colour::White),
+            ..Filter::default()
+        };
+        assert_eq!(
+            render_found(&search::find(&files, &filter), &filter, files.len()),
+            "\
+Date        White       Black       Result  Moves  Event  File              #  Reached at
+2026.10.01  miloreed77  caro_can    1-0         7  Blitz  games/online.pgn  1  6... d6
+2026.10.02  miloreed77  knightfall  0-1         6  Blitz  games/online.pgn  2  6... d6
+
+2 games with White reaching the position after 6... d6
+"
         );
     }
 
