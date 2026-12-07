@@ -28,25 +28,30 @@ pub fn game_table(games: &[Game]) -> Table {
     )
 }
 
-/// Games gathered from several files. Each row ends with the file and the
-/// game's number in it, as `skewer show` takes them.
-pub fn found_table(found: &[Found]) -> Table {
+/// Games gathered from several files. Each row has the file and the game's
+/// number in it, as `skewer show` takes them, then the opening if asked for.
+pub fn found_table(found: &[Found], with_opening: bool) -> Table {
     let rows: Vec<Vec<String>> = found
         .iter()
         .map(|f| {
             let mut row = game_cells(f.game).to_vec();
             row.push(f.path.display().to_string());
             row.push(f.number.to_string());
+            if with_opening {
+                row.push(f.opening.unwrap_or("?").to_string());
+            }
             row
         })
         .collect();
-    align(
-        &[
-            "Date", "White", "Black", "Result", "Moves", "Event", "File", "#",
-        ],
-        &[false, false, false, false, true, false, false, true],
-        &rows,
-    )
+    let mut header = vec![
+        "Date", "White", "Black", "Result", "Moves", "Event", "File", "#",
+    ];
+    let mut right = vec![false, false, false, false, true, false, false, true];
+    if with_opening {
+        header.push("Opening");
+        right.push(false);
+    }
+    align(&header, &right, &rows)
 }
 
 fn game_cells(g: &Game) -> [String; 6] {

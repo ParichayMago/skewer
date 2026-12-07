@@ -55,6 +55,7 @@ if your terminal font shows the chess symbols badly.
 ```
 ./target/release/skewer find games/ --opponent hargreaves
 ./target/release/skewer find games/ --opponent caro_can --result loss --colour black
+./target/release/skewer find games/ --opening dragon --colour black
 ```
 
 `find` searches every `.pgn` file in a folder at once (you can also give
@@ -65,6 +66,7 @@ the file each game is in and its number there, so
 | Option | |
 |---|---|
 | `--opponent NAME` | games against that player |
+| `--opening NAME` | games in an opening with every word of NAME in its name |
 | `--result win\|loss\|draw` | how the game went for you |
 | `--colour white\|black` | the colour you played (`--color` works too) |
 
@@ -74,6 +76,23 @@ doesn't find `knightowl99`. If the name fits more than one player, they're
 named under the list with their number of games. Games played on the same
 day are put in order by their start time when the file has one (`UTCTime` or
 `StartTime`), and games without a date come last.
+
+### Openings
+
+A game's opening is taken from its `Opening` tag when the file has one (lichess
+writes them), and otherwise worked out from the moves, so league games typed
+up without tags are found too. skewer has a list of over 500 named
+openings, using the names lichess uses, in
+[src/openings.tsv](src/openings.tsv). It plays the game through and names it
+after the last position from the list that it reaches. Positions are compared,
+not move orders, so a Dragon reached by `2. Nc3` and `3. Nf3` is still a
+Dragon.
+
+`--opening` matches whole words, ignoring case, accents and apostrophes, and
+takes "defence" as "defense" and a plural as the singular: `dragon`,
+`Dragons`, `kings indian` and `grunfeld` all work. `dragon` also finds the
+Accelerated Dragon, since that's in its name. When searching by opening, the
+list gets an Opening column, and the openings found are counted under it.
 
 ### Telling skewer who you are
 

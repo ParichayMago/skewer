@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::openings;
 use crate::pgn::Game;
 use crate::table::known;
 
@@ -22,6 +23,9 @@ pub struct Found<'a> {
     pub game: &'a Game,
     /// The side you played, when your names tell which one it is.
     pub me: Option<Colour>,
+    /// The game's opening (see `openings::opening`). Only worked out when
+    /// searching by opening.
+    pub opening: Option<&'a str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +66,8 @@ pub struct Filter<'a> {
     pub opponent: Option<&'a str>,
     pub colour: Option<Colour>,
     pub outcome: Option<Outcome>,
+    /// Matched against the game's opening (see `openings::matches`).
+    pub opening: Option<&'a str>,
 }
 
 impl Filter<'_> {
@@ -128,11 +134,15 @@ pub fn find<'a>(files: &'a [PgnFile], filter: &Filter) -> Results<'a> {
                 number: i + 1,
                 game,
                 me,
+                opening: filter.opening.and_then(|_| openings::opening(game)),
             };
             let opponent_fits = filter
                 .opponent
                 .is_none_or(|name| opponent_names(&found).any(|player| name_matches(name, player)));
-            if !opponent_fits {
+            let opening_fits = filter
+                .opening
+                .is_none_or(|q| found.opening.is_some_and(|o| openings::matches(q, o)));
+            if !opponent_fits || !opening_fits {
                 continue;
             }
             let Some(me) = me else {
@@ -186,16 +196,28 @@ pub fn outcome(game: &Game, colour: Colour) -> Option<Outcome> {
 /// The players in `found` that `name` matched as opponents, each with how
 /// many of the games they played, in the order they first appear.
 pub fn opponents<'a>(found: &[Found<'a>], name: &str) -> Vec<(&'a str, usize)> {
-    let mut names: Vec<(&str, usize)> = Vec::new();
-    for f in found {
-        for player in opponent_names(f).filter(|p| name_matches(name, p)) {
-            match names.iter_mut().find(|(n, _)| *n == player) {
-                Some((_, count)) => *count += 1,
-                None => names.push((player, 1)),
-            }
+    tally(
+        found
+            .iter()
+            .flat_map(|f| opponent_names(f).filter(|p| name_matches(name, p))),
+    )
+}
+
+/// The openings of the games in `found`, each with how many of the games were
+/// played in it, in the order they first appear.
+pub fn openings<'a>(found: &[Found<'a>]) -> Vec<(&'a str, usize)> {
+    tally(found.iter().filter_map(|f| f.opening))
+}
+
+fn tally<'a>(items: impl Iterator<Item = &'a str>) -> Vec<(&'a str, usize)> {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for item in items {
+        match counts.iter_mut().find(|(n, _)| *n == item) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((item, 1)),
         }
     }
-    names
+    counts
 }
 
 /// Your opponent's name, or both players' when it isn't known which is you.
@@ -369,6 +391,7 @@ mod tests {
             opponent: Some("caro_can"),
             colour: Some(Colour::Black),
             outcome: Some(Outcome::Loss),
+            opening: None,
         };
         let results = find(&files, &losses_with_black);
         assert_eq!(listed(&results.found), ["league.pgn 1", "online.pgn 2"]);
@@ -407,6 +430,48 @@ mod tests {
         let found = against(&files, "caro_can");
         assert_eq!(found.len(), 6);
         assert_eq!(opponents(&found, "caro_can"), [("caro_can", 6)]);
+    }
+
+    #[test]
+    fn narrows_by_opening_named_in_the_file_or_worked_out() {
+        let me = vec!["Reed, Milo".to_string(), "miloreed77".to_string()];
+        let files = [
+            PgnFile {
+                me: me.clone(),
+                ..file(
+                    "league.pgn",
+                    // No Opening tags: a Dragon by a roundabout move order, then a Najdorf.
+                    "[Date \"2026.09.16\"][White \"Okafor, James\"][Black \"Reed, Milo\"]\
+                     1. Nf3 c5 2. e4 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 *\n\
+                     [Date \"2026.09.23\"][White \"Patel, Ravi\"][Black \"Reed, Milo\"]\
+                     1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 *\n\
+                     [Date \"2026.09.30\"][White \"Reed, Milo\"][Black \"Patel, Ravi\"]\
+                     1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 *\n",
+                )
+            },
+            PgnFile {
+                me,
+                ..file(
+                    "online.pgn",
+                    "[Date \"2026.10.01\"][White \"caro_can\"][Black \"miloreed77\"]\
+                     [Opening \"Sicilian Defense: Dragon Variation, Levenfish Variation\"] 1. e4 c5 *\n",
+                )
+            },
+        ];
+        let dragons_with_black = Filter {
+            opening: Some("dragons"),
+            colour: Some(Colour::Black),
+            ..Filter::default()
+        };
+        let found = find(&files, &dragons_with_black).found;
+        assert_eq!(listed(&found), ["league.pgn 1", "online.pgn 1"]);
+        assert_eq!(
+            openings(&found),
+            [
+                ("Sicilian Defense: Dragon Variation, Yugoslav Attack", 1),
+                ("Sicilian Defense: Dragon Variation, Levenfish Variation", 1)
+            ]
+        );
     }
 
     #[test]

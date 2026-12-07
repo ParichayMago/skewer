@@ -1,6 +1,7 @@
 mod browser;
 mod chess;
 mod me;
+mod openings;
 mod pgn;
 mod search;
 mod table;
@@ -16,8 +17,8 @@ const USAGE: &str = "\
 Usage:
   skewer list <FILE.pgn>...
   skewer show <FILE.pgn> [NUMBER] [--ascii]
-  skewer find <FOLDER|FILE.pgn>... [--opponent <NAME>] [--result <RESULT>]
-              [--colour <COLOUR>]
+  skewer find <FOLDER|FILE.pgn>... [--opponent <NAME>] [--opening <NAME>]
+              [--result <RESULT>] [--colour <COLOUR>]
   skewer me <FOLDER> [NAME...] [--forget <NAME>...]
 
 Commands:
@@ -31,6 +32,10 @@ Commands:
                               whole word of the player's name; case and order
                               don't matter, so \"hargreaves\" finds
                               \"Hargreaves, Paul\".
+            --opening NAME    games in openings whose name has every word of
+                              NAME, e.g. \"dragon\" or \"caro-kann advance\".
+                              Taken from the game's Opening tag, or worked
+                              out from the moves when there isn't one.
             --result RESULT   how the game went for you: win, loss or draw
             --colour COLOUR   the colour you played: white or black
           --result and --colour need your names (see `skewer me`).
@@ -104,7 +109,7 @@ fn find(args: &[String]) -> ExitCode {
             Some((option, value)) => (option, Some(value)),
             None => (arg.as_str(), None),
         };
-        if !["--opponent", "--result", "--colour", "--color"].contains(&option) {
+        if !["--opponent", "--opening", "--result", "--colour", "--color"].contains(&option) {
             return find_error(&format!("unknown option {arg}"));
         }
         let Some(value) = inline.or_else(|| rest.next().map(String::as_str)) else {
@@ -112,6 +117,7 @@ fn find(args: &[String]) -> ExitCode {
         };
         match option {
             "--opponent" => filter.opponent = Some(value),
+            "--opening" => filter.opening = Some(value),
             "--result" => match parse_outcome(value) {
                 Some(outcome) => filter.outcome = Some(outcome),
                 None => {
@@ -127,8 +133,9 @@ fn find(args: &[String]) -> ExitCode {
         }
     }
     filter.opponent = filter.opponent.filter(|n| !n.trim().is_empty());
-    if filter.opponent.is_none() && !filter.needs_me() {
-        return find_error("say what to look for with --opponent, --result or --colour");
+    filter.opening = filter.opening.filter(|n| !n.trim().is_empty());
+    if filter.opponent.is_none() && filter.opening.is_none() && !filter.needs_me() {
+        return find_error("say what to look for with --opponent, --opening, --result or --colour");
     }
     if paths.is_empty() {
         return find_error("give a folder or PGN files to search");
@@ -249,47 +256,83 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
         Some(Colour::White) => " with White",
         Some(Colour::Black) => " with Black",
     };
-    let against = filter
-        .opponent
-        .map(|name| format!(" against \"{name}\""))
-        .unwrap_or_default();
+    // What was asked for besides the colour and result.
+    let about = format!(
+        "{}{}",
+        filter
+            .opponent
+            .map(|name| format!(" against \"{name}\""))
+            .unwrap_or_default(),
+        filter
+            .opening
+            .map(|name| format!(" in an opening matching \"{name}\""))
+            .unwrap_or_default()
+    );
     let found = &results.found;
 
     let mut out = String::new();
     if found.is_empty() {
         out.push_str(&format!(
-            "No {many}{colour}{against} in {}.\n",
+            "No {many}{colour}{about} ({} searched).\n",
             count(files, "PGN file", "PGN files")
         ));
     } else {
-        let table = table::found_table(found);
+        let table = table::found_table(found, filter.opening.is_some());
         out.push_str(&format!("{}\n", table.header));
         for row in &table.rows {
             out.push_str(row);
             out.push('\n');
         }
         out.push('\n');
-        let total = count(found.len(), one, many);
-        let opponents = match filter.opponent {
-            Some(name) => search::opponents(found, name),
-            None => Vec::new(),
-        };
-        match (filter.opponent, opponents.as_slice()) {
-            (None, _) | (_, []) => out.push_str(&format!("{total}{colour}\n")),
-            (_, [(name, _)]) => out.push_str(&format!("{total}{colour} against {name}\n")),
-            (Some(query), names) => {
-                out.push_str(&format!(
-                    "{total}{colour} against {} players matching \"{query}\":\n",
-                    names.len()
-                ));
-                let width = names
-                    .iter()
-                    .map(|(n, _)| n.chars().count())
-                    .max()
-                    .unwrap_or(0);
-                for (name, count) in names {
+        let mut line = format!("{}{colour}", count(found.len(), one, many));
+        let mut lists = Vec::new();
+        if let Some(query) = filter.opponent {
+            match search::opponents(found, query).as_slice() {
+                [] => {}
+                [(name, _)] => line.push_str(&format!(" against {name}")),
+                names => {
+                    line.push_str(&format!(
+                        " against {} players matching \"{query}\"",
+                        names.len()
+                    ));
+                    lists.push(("Players", names.to_vec()));
+                }
+            }
+        }
+        if let Some(query) = filter.opening {
+            match search::openings(found).as_slice() {
+                [] => {}
+                [(name, _)] => line.push_str(&format!(" in the {name}")),
+                names => {
+                    line.push_str(&format!(
+                        " in {} openings matching \"{query}\"",
+                        names.len()
+                    ));
+                    lists.push(("Openings", names.to_vec()));
+                }
+            }
+        }
+        let list = |names: &[(&str, usize)]| {
+            let width = names
+                .iter()
+                .map(|(n, _)| n.chars().count())
+                .max()
+                .unwrap_or(0);
+            names
+                .iter()
+                .map(|(name, count)| {
                     let pad = width - name.chars().count();
-                    out.push_str(&format!("  {name}{}  {count}\n", " ".repeat(pad)));
+                    format!("  {name}{}  {count}\n", " ".repeat(pad))
+                })
+                .collect::<String>()
+        };
+        match lists.as_slice() {
+            [] => out.push_str(&format!("{line}\n")),
+            [(_, names)] => out.push_str(&format!("{line}:\n{}", list(names))),
+            lists => {
+                out.push_str(&format!("{line}\n"));
+                for (heading, names) in lists {
+                    out.push_str(&format!("\n{heading}:\n{}", list(names)));
                 }
             }
         }
@@ -298,7 +341,7 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
     if !results.unsure.is_empty() {
         const SHOWN: usize = 5;
         out.push_str(&format!(
-            "\nLeft out {}{against} where skewer can't tell which player is you:\n",
+            "\nLeft out {}{about} where skewer can't tell which player is you:\n",
             count(results.unsure.len(), "game", "games")
         ));
         for f in results.unsure.iter().take(SHOWN) {
@@ -534,7 +577,7 @@ Date        White             Black             Result   Moves  Event        Fil
         );
         assert_eq!(
             found_in(&files, "nobody"),
-            "No games against \"nobody\" in 2 PGN files.\n"
+            "No games against \"nobody\" (2 PGN files searched).\n"
         );
     }
 
@@ -585,6 +628,7 @@ Date        White             Black             Result   Moves  Event        Fil
             opponent: Some("caro_can"),
             colour: Some(Colour::Black),
             outcome: Some(Outcome::Loss),
+            opening: None,
         };
         assert_eq!(
             render_found(&search::find(&files, &filter), &filter, files.len()),
@@ -608,7 +652,54 @@ If one of these names is you, add it with `skewer me games \"NAME\"`.
         };
         let out = render_found(&search::find(&files, &filter), &filter, files.len());
         assert!(
-            out.starts_with("No draws with White in 2 PGN files.\n\nLeft out 1 game where"),
+            out.starts_with("No draws with White (2 PGN files searched).\n\nLeft out 1 game where"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn openings_are_shown_when_searching_by_opening() {
+        let me = ["Reed, Milo", "miloreed77"];
+        let files = [
+            pgn_file(
+                "games/league.pgn",
+                &me,
+                "[Event \"League\"][Date \"2026.09.16\"][White \"Okafor, James\"][Black \"Reed, Milo\"]\
+                 [Result \"1-0\"] 1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 1-0\n\
+                 [Event \"League\"][Date \"2026.09.23\"][White \"Patel, Ravi\"][Black \"Reed, Milo\"]\
+                 [Result \"0-1\"] 1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 0-1\n",
+            ),
+            pgn_file(
+                "games/online.pgn",
+                &me,
+                "[Event \"Blitz\"][Date \"2026.10.02\"][White \"caro_can\"][Black \"miloreed77\"]\
+                 [Result \"0-1\"][Opening \"Sicilian Defense: Dragon Variation\"] 1. e4 c5 0-1\n",
+            ),
+        ];
+        let filter = Filter {
+            opening: Some("dragon"),
+            colour: Some(Colour::Black),
+            ..Filter::default()
+        };
+        assert_eq!(
+            render_found(&search::find(&files, &filter), &filter, files.len()),
+            "\
+Date        White          Black       Result  Moves  Event   File              #  Opening
+2026.09.16  Okafor, James  Reed, Milo  1-0         7  League  games/league.pgn  1  Sicilian Defense: Dragon Variation, Yugoslav Attack
+2026.10.02  caro_can       miloreed77  0-1         1  Blitz   games/online.pgn  1  Sicilian Defense: Dragon Variation
+
+2 games with Black in 2 openings matching \"dragon\":
+  Sicilian Defense: Dragon Variation, Yugoslav Attack  1
+  Sicilian Defense: Dragon Variation                   1
+"
+        );
+        let filter = Filter {
+            opening: Some("najdorf"),
+            ..Filter::default()
+        };
+        let out = render_found(&search::find(&files, &filter), &filter, files.len());
+        assert!(
+            out.ends_with("\n1 game in the Sicilian Defense: Najdorf Variation\n"),
             "{out}"
         );
     }

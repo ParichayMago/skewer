@@ -239,6 +239,41 @@ impl Position {
         Ok(pos)
     }
 
+    /// Identifies the position for telling whether two move orders reach the
+    /// same one: the pieces, the side to move and the castling rights. The
+    /// en passant square and the move counters are left out.
+    pub fn key(&self) -> String {
+        let mut key: String = self
+            .board
+            .iter()
+            .map(|sq| match sq {
+                None => '.',
+                Some(Piece { color, role }) => {
+                    let c = match role {
+                        Role::Pawn => 'p',
+                        Role::Knight => 'n',
+                        Role::Bishop => 'b',
+                        Role::Rook => 'r',
+                        Role::Queen => 'q',
+                        Role::King => 'k',
+                    };
+                    if *color == Color::White {
+                        c.to_ascii_uppercase()
+                    } else {
+                        c
+                    }
+                }
+            })
+            .collect();
+        key.push(if self.turn == Color::White { 'w' } else { 'b' });
+        for (right, c) in self.castling.iter().zip(['K', 'Q', 'k', 'q']) {
+            if *right {
+                key.push(c);
+            }
+        }
+        key
+    }
+
     pub fn piece_at(&self, sq: Square) -> Option<Piece> {
         self.board[sq as usize]
     }

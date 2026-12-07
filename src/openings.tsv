@@ -1,0 +1,598 @@
+# Opening names, in the style lichess uses, and a move order that reaches
+# each one. A game is named after the last of these positions it reaches, by
+# position rather than move order, so transpositions are found too.
+# Columns: name, a tab, the moves.
+King's Pawn Game	1. e4
+King's Pawn Game	1. e4 e5
+King's Pawn Game: Wayward Queen Attack	1. e4 e5 2. Qh5
+King's Pawn Game: Napoleon Attack	1. e4 e5 2. Qf3
+King's Pawn Game: Leonardis Variation	1. e4 e5 2. d3
+King's Pawn Game: Busch-Gass Gambit	1. e4 e5 2. Nf3 Bc5
+King's Pawn Game: Damiano Defense	1. e4 e5 2. Nf3 f6
+King's Pawn Game: Maróczy Defense	1. e4 e5 2. d4 d6
+King's Knight Opening	1. e4 e5 2. Nf3
+King's Knight Opening: Normal Variation	1. e4 e5 2. Nf3 Nc6
+Elephant Gambit	1. e4 e5 2. Nf3 d5
+Latvian Gambit	1. e4 e5 2. Nf3 f5
+Philidor Defense	1. e4 e5 2. Nf3 d6
+Philidor Defense: Exchange Variation	1. e4 e5 2. Nf3 d6 3. d4 exd4
+Philidor Defense: Hanham Variation	1. e4 e5 2. Nf3 d6 3. d4 Nd7
+Philidor Defense: Lion Variation	1. e4 d6 2. d4 Nf6 3. Nc3 e5 4. Nf3 Nbd7
+Petrov's Defense	1. e4 e5 2. Nf3 Nf6
+Petrov's Defense: Three Knights Game	1. e4 e5 2. Nf3 Nf6 3. Nc3
+Petrov's Defense: Modern Attack	1. e4 e5 2. Nf3 Nf6 3. d4
+Petrov's Defense: Stafford Gambit	1. e4 e5 2. Nf3 Nf6 3. Nxe5 Nc6
+Petrov's Defense: Classical Attack	1. e4 e5 2. Nf3 Nf6 3. Nxe5 d6 4. Nf3 Nxe4 5. d4
+Ponziani Opening	1. e4 e5 2. Nf3 Nc6 3. c3
+Ponziani Opening: Jaenisch Counterattack	1. e4 e5 2. Nf3 Nc6 3. c3 Nf6
+Three Knights Opening	1. e4 e5 2. Nf3 Nc6 3. Nc3
+Four Knights Game	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6
+Four Knights Game: Italian Variation	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4
+Four Knights Game: Scotch Variation	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. d4
+Four Knights Game: Scotch Variation Accepted	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. d4 exd4
+Four Knights Game: Spanish Variation	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bb5
+Four Knights Game: Halloween Gambit	1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Nxe5
+Scotch Game	1. e4 e5 2. Nf3 Nc6 3. d4
+Scotch Game	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4
+Scotch Game: Scotch Gambit	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Bc4
+Scotch Game: Göring Gambit	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. c3
+Scotch Game: Classical Variation	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Bc5
+Scotch Game: Schmidt Variation	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6
+Scotch Game: Mieses Variation	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nf6 5. Nxc6 bxc6 6. e5
+Scotch Game: Steinitz Variation	1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Qh4
+Italian Game	1. e4 e5 2. Nf3 Nc6 3. Bc4
+Italian Game: Giuoco Piano	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5
+Italian Game: Classical Variation	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3
+Italian Game: Classical Variation, Giuoco Pianissimo	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3
+Italian Game: Classical Variation, Center Attack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4
+Italian Game: Giuoco Pianissimo	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. d3
+Italian Game: Giuoco Pianissimo, Italian Four Knights Variation	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. d3 Nf6 5. Nc3
+Italian Game: Evans Gambit	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4
+Italian Game: Evans Gambit Accepted	1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. b4 Bxb4
+Italian Game: Hungarian Defense	1. e4 e5 2. Nf3 Nc6 3. Bc4 Be7
+Italian Game: Paris Defense	1. e4 e5 2. Nf3 Nc6 3. Bc4 d6
+Italian Game: Blackburne-Kostić Gambit	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4
+Italian Game: Anti-Fried Liver Defense	1. e4 e5 2. Nf3 Nc6 3. Bc4 h6
+Italian Game: Two Knights Defense	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6
+Italian Game: Two Knights Defense, Modern Bishop's Opening	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3
+Italian Game: Two Knights Defense, Knight Attack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5
+Italian Game: Two Knights Defense, Traxler Counterattack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 Bc5
+Italian Game: Two Knights Defense, Polerio Defense	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Na5
+Italian Game: Two Knights Defense, Fried Liver Attack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. Nxf7
+Italian Game: Two Knights Defense, Lolli Attack	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 5. exd5 Nxd5 6. d4
+Italian Game: Two Knights Defense, Open Variation	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d4
+Italian Game: Scotch Gambit	1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. d4 exd4 5. O-O
+Ruy Lopez	1. e4 e5 2. Nf3 Nc6 3. Bb5
+Ruy Lopez: Morphy Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6
+Ruy Lopez: Exchange Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6
+Ruy Lopez: Morphy Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4
+Ruy Lopez: Morphy Defense, Modern Steinitz Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 d6
+Ruy Lopez: Morphy Defense, Norwegian Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 b5 5. Bb3 Na5
+Ruy Lopez: Morphy Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6
+Ruy Lopez: Closed	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7
+Ruy Lopez: Closed	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6
+Ruy Lopez: Marshall Attack	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O 8. c3 d5
+Ruy Lopez: Open	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Nxe4
+Ruy Lopez: Morphy Defense, Arkhangelsk Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O b5 6. Bb3 Bb7
+Ruy Lopez: Berlin Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6
+Ruy Lopez: Berlin Defense, Rio Gambit Accepted	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. O-O Nxe4
+Ruy Lopez: Berlin Defense, l'Hermet Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. O-O Nxe4 5. d4 Nd6 6. dxe5
+Ruy Lopez: Berlin Defense, Berlin Wall	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. O-O Nxe4 5. d4 Nd6 6. Bxc6 dxc6 7. dxe5 Nf5 8. Qxd8+ Kxd8
+Ruy Lopez: Steinitz Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 d6
+Ruy Lopez: Classical Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 Bc5
+Ruy Lopez: Schliemann Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 f5
+Ruy Lopez: Cozio Defense	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nge7
+Ruy Lopez: Bird Variation	1. e4 e5 2. Nf3 Nc6 3. Bb5 Nd4
+Vienna Game	1. e4 e5 2. Nc3
+Vienna Game: Max Lange Defense	1. e4 e5 2. Nc3 Nc6
+Vienna Game: Vienna Gambit	1. e4 e5 2. Nc3 Nc6 3. f4
+Vienna Game: Anderssen Defense	1. e4 e5 2. Nc3 Bc5
+Vienna Game: Mengarini Variation	1. e4 e5 2. Nc3 Nf6 3. a3
+Vienna Game: Falkbeer Variation	1. e4 e5 2. Nc3 Nf6
+Vienna Game: Stanley Variation	1. e4 e5 2. Nc3 Nf6 3. Bc4
+Vienna Game: Vienna Gambit	1. e4 e5 2. Nc3 Nf6 3. f4
+Vienna Game: Frankenstein-Dracula Variation	1. e4 e5 2. Nc3 Nf6 3. Bc4 Nxe4 4. Qh5 Nd6 5. Bb3 Nc6 6. Nb5 g6 7. Qf3 f5 8. Qd5 Qe7 9. Nxc7+ Kd8 10. Nxa8 b6
+Bishop's Opening	1. e4 e5 2. Bc4
+Bishop's Opening: Berlin Defense	1. e4 e5 2. Bc4 Nf6
+Bishop's Opening: Boi Variation	1. e4 e5 2. Bc4 Bc5
+Bishop's Opening: Calabrese Countergambit	1. e4 e5 2. Bc4 f5
+Bishop's Opening: Urusov Gambit	1. e4 e5 2. Bc4 Nf6 3. d4 exd4 4. Nf3
+Bishop's Opening: Vienna Hybrid	1. e4 e5 2. Bc4 Nf6 3. d3 Nc6 4. Nc3
+King's Gambit	1. e4 e5 2. f4
+King's Gambit Accepted	1. e4 e5 2. f4 exf4
+King's Gambit Accepted: King's Knight's Gambit	1. e4 e5 2. f4 exf4 3. Nf3
+King's Gambit Accepted: Bishop's Gambit	1. e4 e5 2. f4 exf4 3. Bc4
+King's Gambit Accepted: Kieseritzky Gambit	1. e4 e5 2. f4 exf4 3. Nf3 g5 4. h4 g4 5. Ne5
+King's Gambit Accepted: Muzio Gambit	1. e4 e5 2. f4 exf4 3. Nf3 g5 4. Bc4 g4 5. O-O
+King's Gambit Accepted: Fischer Defense	1. e4 e5 2. f4 exf4 3. Nf3 d6
+King's Gambit Accepted: Modern Defense	1. e4 e5 2. f4 exf4 3. Nf3 d5
+King's Gambit Declined: Classical Variation	1. e4 e5 2. f4 Bc5
+King's Gambit Declined: Falkbeer Countergambit	1. e4 e5 2. f4 d5
+King's Gambit Declined: Queen's Knight Defense	1. e4 e5 2. f4 Nc6
+Center Game	1. e4 e5 2. d4
+Center Game: Normal Variation	1. e4 e5 2. d4 exd4 3. Qxd4 Nc6
+Center Game: Kieseritzky Variation	1. e4 e5 2. d4 exd4 3. Nf3
+Danish Gambit	1. e4 e5 2. d4 exd4 3. c3
+Danish Gambit Accepted	1. e4 e5 2. d4 exd4 3. c3 dxc3
+Portuguese Opening	1. e4 e5 2. Bb5
+Alapin Opening	1. e4 e5 2. Ne2
+Sicilian Defense	1. e4 c5
+Sicilian Defense: Alapin Variation	1. e4 c5 2. c3
+Sicilian Defense: Alapin Variation, Barmen Defense	1. e4 c5 2. c3 d5 3. exd5 Qxd5
+Sicilian Defense: Alapin Variation, Smith-Morra Declined	1. e4 c5 2. d4 cxd4 3. c3 Nf6
+Sicilian Defense: Smith-Morra Gambit	1. e4 c5 2. d4 cxd4 3. c3
+Sicilian Defense: Smith-Morra Gambit	1. e4 c5 2. d4
+Sicilian Defense: Smith-Morra Gambit Accepted	1. e4 c5 2. d4 cxd4 3. c3 dxc3
+Sicilian Defense: Morphy Gambit	1. e4 c5 2. d4 cxd4 3. Nf3
+Sicilian Defense: Wing Gambit	1. e4 c5 2. b4
+Sicilian Defense: Bowdler Attack	1. e4 c5 2. Bc4
+Sicilian Defense: McDonnell Attack	1. e4 c5 2. f4
+Sicilian Defense: Closed	1. e4 c5 2. Nc3
+Sicilian Defense: Closed, Traditional	1. e4 c5 2. Nc3 Nc6
+Sicilian Defense: Closed, Fianchetto Variation	1. e4 c5 2. Nc3 Nc6 3. g3 g6 4. Bg2 Bg7 5. d3
+Sicilian Defense: Grand Prix Attack	1. e4 c5 2. Nc3 Nc6 3. f4
+Sicilian Defense: Grand Prix Attack	1. e4 c5 2. f4 Nc6 3. Nc3
+Sicilian Defense: Mengarini Variation	1. e4 c5 2. a3
+Sicilian Defense: Snyder Variation	1. e4 c5 2. b3
+Sicilian Defense: Staunton-Cochrane Variation	1. e4 c5 2. c4
+Sicilian Defense: Old Sicilian	1. e4 c5 2. Nf3 Nc6
+Sicilian Defense: Nyezhmetdinov-Rossolimo Attack	1. e4 c5 2. Nf3 Nc6 3. Bb5
+Sicilian Defense: Nyezhmetdinov-Rossolimo Attack, Fianchetto Variation	1. e4 c5 2. Nf3 Nc6 3. Bb5 g6
+Sicilian Defense: Open	1. e4 c5 2. Nf3 Nc6 3. d4
+Sicilian Defense: Open	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4
+Sicilian Defense: Accelerated Dragon	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6
+Sicilian Defense: Accelerated Dragon, Maróczy Bind	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6 5. c4
+Sicilian Defense: Accelerated Dragon, Modern Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6 5. Nc3
+Sicilian Defense: Accelerated Dragon, Exchange Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6 5. Nxc6
+Sicilian Defense: Accelerated Dragon, Modern Bc4 Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 g6 5. Nc3 Bg7 6. Be3 Nf6 7. Bc4
+Sicilian Defense: Kalashnikov Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 e5 5. Nb5 d6
+Sicilian Defense: Löwenthal Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 e5 5. Nb5 a6
+Sicilian Defense: Four Knights Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e6
+Sicilian Defense: Lasker-Pelikan Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e5
+Sicilian Defense: Lasker-Pelikan Variation, Sveshnikov Variation	1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e5 6. Ndb5 d6 7. Bg5 a6 8. Na3 b5
+Sicilian Defense: Classical Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 Nc6
+Sicilian Defense: Classical Variation, Fianchetto Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 Nc6 6. g3
+Sicilian Defense: Richter-Rauzer Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 Nc6 6. Bg5
+Sicilian Defense: Sozin Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 Nc6 6. Bc4
+Sicilian Defense: Modern Variations	1. e4 c5 2. Nf3 d6
+Sicilian Defense: Moscow Variation	1. e4 c5 2. Nf3 d6 3. Bb5+
+Sicilian Defense: Delayed Alapin Variation, with d6	1. e4 c5 2. Nf3 d6 3. c3
+Sicilian Defense: Modern Variations, Main Line	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6
+Sicilian Defense: Prins Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. f3
+Sicilian Defense: Dragon Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6
+Sicilian Defense: Dragon Variation, Classical Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be2
+Sicilian Defense: Dragon Variation, Levenfish Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. f4
+Sicilian Defense: Dragon Variation, Fianchetto Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. g3
+Sicilian Defense: Dragon Variation, Harrington-Glek Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. Be2 Nc6 8. Qd2
+Sicilian Defense: Dragon Variation, Yugoslav Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3
+Sicilian Defense: Dragon Variation, Yugoslav Attack, Modern Line	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O 8. Qd2 Nc6 9. O-O-O
+Sicilian Defense: Dragon Variation, Yugoslav Attack, Main Line	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 g6 6. Be3 Bg7 7. f3 O-O 8. Qd2 Nc6 9. Bc4
+Sicilian Defense: Najdorf Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6
+Sicilian Defense: Najdorf Variation, English Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be3
+Sicilian Defense: Najdorf Variation, Opočenský Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Be2
+Sicilian Defense: Najdorf Variation, Adams Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. h3
+Sicilian Defense: Najdorf Variation, Amsterdam Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. f4
+Sicilian Defense: Najdorf Variation, Lipnitsky Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bc4
+Sicilian Defense: Scheveningen Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e6
+Sicilian Defense: Scheveningen Variation, Keres Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e6 6. g4
+Sicilian Defense: Scheveningen Variation, English Attack	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e6 6. Be3
+Sicilian Defense: Scheveningen Variation, Vitolins Variation	1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 e6 6. Bb5+
+Sicilian Defense: French Variation	1. e4 c5 2. Nf3 e6
+Sicilian Defense: French Variation, Open	1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4
+Sicilian Defense: Kan Variation	1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 a6
+Sicilian Defense: Taimanov Variation	1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nc6
+Sicilian Defense: Four Knights Variation	1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 Nc6
+Sicilian Defense: Pin Variation	1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nf6 5. Nc3 Bb4
+Sicilian Defense: Hyperaccelerated Fianchetto	1. e4 c5 2. Nf3 g6
+Sicilian Defense: O'Kelly Variation	1. e4 c5 2. Nf3 a6
+Sicilian Defense: Nimzowitsch Variation	1. e4 c5 2. Nf3 Nf6
+Sicilian Defense: Katalimov Variation	1. e4 c5 2. Nf3 b6
+Sicilian Defense: Delayed Alapin Variation	1. e4 c5 2. Nf3 e6 3. c3
+Caro-Kann Defense	1. e4 c6
+Caro-Kann Defense	1. e4 c6 2. d4 d5
+Caro-Kann Defense: Accelerated Panov Attack	1. e4 c6 2. c4
+Caro-Kann Defense: Hillbilly Attack	1. e4 c6 2. Bc4
+Caro-Kann Defense: Breyer Variation	1. e4 c6 2. d3
+Caro-Kann Defense: Two Knights Attack	1. e4 c6 2. Nc3 d5 3. Nf3
+Caro-Kann Defense: Goldman Variation	1. e4 c6 2. Nc3 d5 3. Qf3
+Caro-Kann Defense: Advance Variation	1. e4 c6 2. d4 d5 3. e5
+Caro-Kann Defense: Advance Variation, Botvinnik-Carls Defense	1. e4 c6 2. d4 d5 3. e5 c5
+Caro-Kann Defense: Advance Variation, Short Variation	1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3
+Caro-Kann Defense: Advance Variation, Tal Variation	1. e4 c6 2. d4 d5 3. e5 Bf5 4. h4
+Caro-Kann Defense: Advance Variation, Bayonet Attack	1. e4 c6 2. d4 d5 3. e5 Bf5 4. g4
+Caro-Kann Defense: Advance Variation, Van der Wiel Attack	1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nc3
+Caro-Kann Defense: Exchange Variation	1. e4 c6 2. d4 d5 3. exd5 cxd5
+Caro-Kann Defense: Exchange Variation	1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Nf3
+Caro-Kann Defense: Exchange Variation, Rubinstein Variation	1. e4 c6 2. d4 d5 3. exd5 cxd5 4. Bd3 Nc6 5. c3 Nf6 6. Bf4
+Caro-Kann Defense: Panov Attack	1. e4 c6 2. d4 d5 3. exd5 cxd5 4. c4
+Caro-Kann Defense: Panov Attack	1. e4 c6 2. d4 d5 3. exd5 cxd5 4. c4 Nf6 5. Nc3
+Caro-Kann Defense: Panov Attack, Modern Defense	1. e4 c6 2. d4 d5 3. exd5 cxd5 4. c4 Nf6 5. Nc3 Nc6
+Caro-Kann Defense: Panov Attack, Fianchetto Defense	1. e4 c6 2. d4 d5 3. exd5 cxd5 4. c4 Nf6 5. Nc3 g6
+Caro-Kann Defense: Maróczy Variation	1. e4 c6 2. d4 d5 3. f3
+Caro-Kann Defense: Main Line	1. e4 c6 2. d4 d5 3. Nc3
+Caro-Kann Defense: Main Line	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4
+Caro-Kann Defense: Classical Variation	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Bf5
+Caro-Kann Defense: Karpov Variation	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nd7
+Caro-Kann Defense: Bronstein-Larsen Variation	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Nxf6+ gxf6
+Caro-Kann Defense: Tartakower Variation	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. Nxe4 Nf6 5. Nxf6+ exf6
+Caro-Kann Defense: Gurgenidze System	1. e4 c6 2. d4 d5 3. Nc3 g6
+Caro-Kann Defense: Rasa-Studier Gambit	1. e4 c6 2. d4 d5 3. Nc3 dxe4 4. f3
+French Defense	1. e4 e6
+French Defense: Normal Variation	1. e4 e6 2. d4
+French Defense: Normal Variation	1. e4 e6 2. d4 d5
+French Defense: Knight Variation	1. e4 e6 2. Nf3
+French Defense: Two Knights Variation	1. e4 e6 2. Nf3 d5 3. Nc3
+French Defense: Queen's Knight	1. e4 e6 2. Nc3
+French Defense: La Bourdonnais Variation	1. e4 e6 2. f4
+French Defense: Steiner Variation	1. e4 e6 2. c4
+French Defense: King's Indian Attack	1. e4 e6 2. d3
+French Defense: Chigorin Variation	1. e4 e6 2. Qe2
+French Defense: Franco-Sicilian Defense	1. e4 e6 2. d4 c5
+French Defense: Advance Variation	1. e4 e6 2. d4 d5 3. e5
+French Defense: Advance Variation	1. e4 e6 2. d4 d5 3. e5 c5 4. c3
+French Defense: Advance Variation, Nimzowitsch System	1. e4 e6 2. d4 d5 3. e5 c5 4. Nf3
+French Defense: Advance Variation, Paulsen Attack	1. e4 e6 2. d4 d5 3. e5 c5 4. c3 Nc6 5. Nf3
+French Defense: Advance Variation, Milner-Barry Gambit	1. e4 e6 2. d4 d5 3. e5 c5 4. c3 Nc6 5. Nf3 Qb6 6. Bd3
+French Defense: Advance Variation, Euwe Variation	1. e4 e6 2. d4 d5 3. e5 c5 4. c3 Nc6 5. Nf3 Bd7
+French Defense: Exchange Variation	1. e4 e6 2. d4 d5 3. exd5
+French Defense: Exchange Variation	1. e4 e6 2. d4 d5 3. exd5 exd5
+French Defense: Exchange Variation	1. e4 e6 2. d4 d5 3. exd5 exd5 4. Nf3
+French Defense: Tarrasch Variation	1. e4 e6 2. d4 d5 3. Nd2
+French Defense: Tarrasch Variation, Open System	1. e4 e6 2. d4 d5 3. Nd2 c5 4. exd5 exd5
+French Defense: Tarrasch Variation, Closed Variation	1. e4 e6 2. d4 d5 3. Nd2 Nf6 4. e5 Nfd7
+French Defense: Tarrasch Variation, Guimard Defense	1. e4 e6 2. d4 d5 3. Nd2 Nc6
+French Defense: Tarrasch Variation, Morozevich Variation	1. e4 e6 2. d4 d5 3. Nd2 Be7
+French Defense: Paulsen Variation	1. e4 e6 2. d4 d5 3. Nc3
+French Defense: Classical Variation	1. e4 e6 2. d4 d5 3. Nc3 Nf6
+French Defense: Steinitz Variation	1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. e5
+French Defense: Classical Variation, Burn Variation	1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. Bg5 dxe4
+French Defense: McCutcheon Variation	1. e4 e6 2. d4 d5 3. Nc3 Nf6 4. Bg5 Bb4
+French Defense: Winawer Variation	1. e4 e6 2. d4 d5 3. Nc3 Bb4
+French Defense: Winawer Variation, Advance Variation	1. e4 e6 2. d4 d5 3. Nc3 Bb4 4. e5
+French Defense: Winawer Variation, Fingerslip Variation	1. e4 e6 2. d4 d5 3. Nc3 Bb4 4. Bd2
+French Defense: Winawer Variation, Poisoned Pawn Variation	1. e4 e6 2. d4 d5 3. Nc3 Bb4 4. e5 c5 5. a3 Bxc3+ 6. bxc3 Ne7 7. Qg4
+French Defense: Rubinstein Variation	1. e4 e6 2. d4 d5 3. Nc3 dxe4
+French Defense: Rubinstein Variation	1. e4 e6 2. d4 d5 3. Nd2 dxe4
+French Defense: Marshall Gambit	1. e4 e6 2. d4 d5 3. Nc3 c5
+French Defense: Perseus Gambit	1. e4 e6 2. d4 d5 3. Nf3
+Scandinavian Defense	1. e4 d5
+Scandinavian Defense: Mieses-Kotroc Variation	1. e4 d5 2. exd5 Qxd5
+Scandinavian Defense: Main Line	1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5
+Scandinavian Defense: Valencian Variation	1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd8
+Scandinavian Defense: Gubinsky-Melts Defense	1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd6
+Scandinavian Defense: Modern Variation	1. e4 d5 2. exd5 Nf6
+Scandinavian Defense: Portuguese Gambit	1. e4 d5 2. exd5 Nf6 3. d4 Bg4
+Scandinavian Defense: Icelandic-Palme Gambit	1. e4 d5 2. exd5 Nf6 3. c4 e6
+Scandinavian Defense: Blackburne Gambit	1. e4 d5 2. exd5 c6
+Scandinavian Defense: Main Line, Mieses Variation	1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 Nf6 5. Nf3 Bf5
+Pirc Defense	1. e4 d6 2. d4 Nf6
+Pirc Defense	1. e4 d6 2. d4 Nf6 3. Nc3 g6
+Pirc Defense: Austrian Attack	1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. f4
+Pirc Defense: Classical Variation	1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Nf3
+Pirc Defense: Byrne Variation	1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Bg5
+Pirc Defense: 150 Attack	1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Be3 c6 5. Qd2
+Pirc Defense: Bayonet Attack	1. e4 d6 2. d4 Nf6 3. Nc3 g6 4. Be2 Bg7 5. h4
+Czech Defense	1. e4 d6 2. d4 Nf6 3. Nc3 c6
+Pirc Defense	1. e4 d6
+Rat Defense: Small Center Defense	1. e4 d6 2. d4 e6
+Modern Defense	1. e4 g6
+Modern Defense	1. e4 g6 2. d4
+Modern Defense	1. e4 g6 2. d4 Bg7
+Modern Defense: Standard Line	1. e4 g6 2. d4 Bg7 3. Nc3
+Modern Defense: Standard Defense	1. e4 g6 2. d4 Bg7 3. Nc3 d6
+Modern Defense: Geller's System	1. e4 g6 2. d4 Bg7 3. Nf3 d6 4. c3
+Modern Defense: Three Pawns Attack	1. e4 g6 2. d4 Bg7 3. f4
+Modern Defense: Pterodactyl Variation	1. e4 g6 2. d4 Bg7 3. Nc3 c5
+Modern Defense: Gurgenidze Defense	1. e4 g6 2. d4 Bg7 3. Nc3 c6 4. f4 d5 5. e5 h5
+Alekhine Defense	1. e4 Nf6
+Alekhine Defense: Scandinavian Variation	1. e4 Nf6 2. Nc3 d5
+Alekhine Defense: Two Pawns Attack	1. e4 Nf6 2. e5 Nd5 3. c4
+Alekhine Defense: Mokele Mbembe	1. e4 Nf6 2. e5 Ne4
+Alekhine Defense: Mokele Mbembe, Vavra Defense	1. e4 Nf6 2. e5 Ne4 3. d4 e6
+Alekhine Defense: Main Line	1. e4 Nf6 2. e5 Nd5 3. d4 d6
+Alekhine Defense: Modern Variation	1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. Nf3
+Alekhine Defense: Four Pawns Attack	1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. c4 Nb6 5. f4
+Alekhine Defense: Four Pawns Attack, Main Line	1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. c4 Nb6 5. f4 dxe5 6. fxe5 Nc6 7. Be3 Bf5 8. Nc3 e6 9. Nf3
+Alekhine Defense: Exchange Variation	1. e4 Nf6 2. e5 Nd5 3. d4 d6 4. c4 Nb6 5. exd6
+Owen Defense	1. e4 b6
+Owen Defense: Smith Gambit	1. e4 b6 2. d4 Bb7 3. Nf3
+Nimzowitsch Defense	1. e4 Nc6
+Nimzowitsch Defense: Kennedy Variation	1. e4 Nc6 2. d4 e5
+Nimzowitsch Defense: Kennedy Variation, Linksspringer Variation	1. e4 Nc6 2. d4 e5 3. d5
+Nimzowitsch Defense: Scandinavian Variation	1. e4 Nc6 2. d4 d5
+Nimzowitsch Defense: Declined Variation	1. e4 Nc6 2. Nf3
+St. George Defense	1. e4 a6
+Borg Defense	1. e4 g5
+Carr Defense	1. e4 h6
+Lemming Defense	1. e4 Na6
+Barnes Defense	1. e4 f6
+Duras Gambit	1. e4 f5
+Hungarian Opening	1. g3
+Hungarian Opening: Symmetrical Variation	1. g3 g6
+Hungarian Opening: Slav Formation	1. g3 d5 2. Bg2 c6
+Hungarian Opening: Indian Defense	1. g3 Nf6
+Grob Opening	1. g4
+Grob Opening: Grob Gambit	1. g4 d5 2. Bg2
+Polish Opening	1. b4
+Polish Opening: Bugayev Attack	1. b4 e5 2. a3
+Polish Opening: Birmingham Gambit	1. b4 c5
+Polish Opening: King's Indian Variation	1. b4 Nf6 2. Bb2 g6
+Polish Opening: Outflank Variation	1. b4 c6
+Nimzo-Larsen Attack	1. b3
+Nimzo-Larsen Attack: Modern Variation	1. b3 e5
+Nimzo-Larsen Attack: Classical Variation	1. b3 d5
+Nimzo-Larsen Attack: Classical Variation	1. Nf3 d5 2. b3
+Nimzo-Larsen Attack: Indian Variation	1. b3 Nf6
+Nimzo-Larsen Attack: Symmetrical Variation	1. b3 b6
+Nimzo-Larsen Attack: English Variation	1. b3 c5
+Van't Kruijs Opening	1. e3
+Mieses Opening	1. d3
+Saragossa Opening	1. c3
+Anderssen's Opening	1. a3
+Ware Opening	1. a4
+Ware Defense	1. e4 a5
+Clemenz Opening	1. h3
+Kádas Opening	1. h4
+Barnes Opening	1. f3
+Sodium Attack	1. Na3
+Amar Opening	1. Nh3
+Van Geet Opening	1. Nc3
+Van Geet Opening: Dunst-Perrenet Gambit	1. Nc3 d5 2. e4 dxe4 3. d3
+Bird Opening	1. f4
+Bird Opening: Dutch Variation	1. f4 d5
+Bird Opening: From's Gambit	1. f4 e5
+Bird Opening: Williams Gambit	1. f4 d5 2. e4
+Bird Opening: Lasker Variation	1. f4 e5 2. fxe5 Nc6
+Zukertort Opening	1. Nf3
+Zukertort Opening: Queen's Gambit Invitation	1. Nf3 e6
+Zukertort Opening: Slav Invitation	1. Nf3 c6
+Zukertort Opening: Kingside Fianchetto	1. Nf3 g6
+Zukertort Opening: Sicilian Invitation	1. Nf3 c5
+Zukertort Opening: Tennison Gambit	1. Nf3 d5 2. e4
+Zukertort Opening: Nimzo-Larsen Variation	1. Nf3 Nf6 2. b3
+Zukertort Opening: Reversed Grünfeld	1. Nf3 d5 2. g3 g6
+Zukertort Opening: Old Indian Attack	1. Nf3 d5 2. d3
+Zukertort Opening: Arctic Defense	1. Nf3 f6
+Zukertort Opening: Dutch Variation	1. Nf3 f5
+King's Indian Attack	1. Nf3 d5 2. g3
+King's Indian Attack	1. Nf3 Nf6 2. g3
+King's Indian Attack: Symmetrical Defense	1. Nf3 d5 2. g3 Nf6 3. Bg2 g6
+King's Indian Attack: Double Fianchetto	1. Nf3 Nf6 2. g3 b6 3. Bg2 Bb7
+Réti Opening	1. Nf3 d5 2. c4
+Réti Opening: Advance Variation	1. Nf3 d5 2. c4 d4
+Réti Opening: Réti Accepted	1. Nf3 d5 2. c4 dxc4
+Réti Opening: Réti Gambit	1. Nf3 d5 2. c4 e6
+Réti Opening: Anglo-Slav Variation	1. Nf3 d5 2. c4 c6
+English Opening	1. c4
+English Opening: Anglo-Indian Defense	1. c4 Nf6
+English Opening: Anglo-Indian Defense, Queen's Knight Variation	1. c4 Nf6 2. Nc3
+English Opening: Anglo-Indian Defense, King's Indian Formation	1. c4 Nf6 2. Nc3 g6
+English Opening: Anglo-Indian Defense, King's Knight Variation	1. c4 Nf6 2. Nf3
+English Opening: Mikenas-Carls Variation	1. c4 Nf6 2. Nc3 e6 3. e4
+English Opening: King's English Variation	1. c4 e5
+English Opening: King's English Variation, Reversed Sicilian	1. c4 e5 2. Nc3
+English Opening: King's English Variation, Two Knights Variation	1. c4 e5 2. Nc3 Nf6
+English Opening: King's English Variation, Four Knights Variation	1. c4 e5 2. Nc3 Nf6 3. Nf3 Nc6
+English Opening: King's English Variation, Three Knights System	1. c4 e5 2. Nc3 Nc6 3. Nf3
+English Opening: King's English Variation, Bremen System	1. c4 e5 2. Nc3 Nf6 3. g3
+English Opening: King's English Variation, Botvinnik System	1. c4 e5 2. Nc3 Nc6 3. g3 g6 4. Bg2 Bg7 5. e4
+English Opening: King's English Variation, Reversed Closed Sicilian	1. c4 e5 2. Nc3 Nc6 3. g3 g6 4. Bg2 Bg7
+English Opening: King's English Variation, Kramnik-Shirov Counterattack	1. c4 e5 2. Nc3 Bb4
+English Opening: Symmetrical Variation	1. c4 c5
+English Opening: Symmetrical Variation	1. c4 c5 2. Nf3
+English Opening: Symmetrical Variation, Two Knights Variation	1. c4 c5 2. Nc3 Nf6
+English Opening: Symmetrical Variation, Four Knights Variation	1. c4 c5 2. Nf3 Nf6 3. Nc3 Nc6
+English Opening: Symmetrical Variation, Fianchetto Variation	1. c4 c5 2. Nc3 Nc6 3. g3 g6 4. Bg2 Bg7
+English Opening: Symmetrical Variation, Hedgehog Defense	1. c4 c5 2. Nf3 Nf6 3. g3 b6 4. Bg2 Bb7 5. O-O e6 6. Nc3 Be7
+English Opening: Agincourt Defense	1. c4 e6
+English Opening: Anglo-Scandinavian Defense	1. c4 d5
+English Opening: Great Snake Variation	1. c4 g6
+English Opening: Anglo-Dutch Defense	1. c4 f5
+English Opening: Caro-Kann Defensive System	1. c4 c6
+Queen's Pawn Game	1. d4
+Queen's Pawn Game	1. d4 d5
+Queen's Pawn Game: Accelerated London System	1. d4 d5 2. Bf4
+Queen's Pawn Game: Levitsky Attack	1. d4 d5 2. Bg5
+Amazon Attack	1. d4 d5 2. Qd3
+Queen's Pawn Game: Zukertort Variation	1. d4 d5 2. Nf3
+Queen's Pawn Game: Chigorin Variation	1. d4 d5 2. Nc3
+Queen's Pawn Game: Symmetrical Variation	1. d4 d5 2. Nf3 Nf6
+Queen's Pawn Game: London System	1. d4 d5 2. Nf3 Nf6 3. Bf4
+Queen's Pawn Game: London System	1. d4 Nf6 2. Nf3 d5 3. Bf4
+Queen's Pawn Game: London System, with e6	1. d4 d5 2. Nf3 e6 3. Bf4
+Queen's Pawn Game: Colle System	1. d4 d5 2. Nf3 Nf6 3. e3
+Queen's Pawn Game: Colle System, Anti-Colle	1. d4 d5 2. Nf3 Nf6 3. e3 Bf5
+Queen's Pawn Game: Stonewall Attack	1. d4 d5 2. e3 Nf6 3. Bd3
+Queen's Pawn Game: Modern Defense	1. d4 g6
+Queen's Pawn Game: Liedmann Gambit	1. d4 c5 2. c4 cxd4 3. e3
+Richter-Veresov Attack	1. d4 Nf6 2. Nc3 d5 3. Bg5
+Richter-Veresov Attack	1. d4 d5 2. Nc3 Nf6 3. Bg5
+Rapport-Jobava System	1. d4 d5 2. Nc3 Nf6 3. Bf4
+Rapport-Jobava System	1. d4 Nf6 2. Nc3 d5 3. Bf4
+Blackmar-Diemer Gambit	1. d4 d5 2. e4
+Blackmar-Diemer Gambit	1. d4 d5 2. e4 dxe4 3. Nc3
+Blackmar-Diemer Gambit	1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3
+Blackmar-Diemer Gambit Accepted	1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3
+Blackmar-Diemer Gambit Accepted: Teichmann Defense	1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3 Bg4
+Blackmar-Diemer Gambit Accepted: Euwe Defense	1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3 e6
+Blackmar-Diemer Gambit Accepted: Bogoljubov Defense	1. d4 d5 2. e4 dxe4 3. Nc3 Nf6 4. f3 exf3 5. Nxf3 g6
+Blackmar-Diemer Gambit: Netherlands Variation	1. d4 d5 2. e4 dxe4 3. Nc3 f5
+Horwitz Defense	1. d4 e6
+Englund Gambit	1. d4 e5
+Englund Gambit: Hartlaub-Charlick Gambit	1. d4 e5 2. dxe5 d6
+Englund Gambit Declined: Reversed Alekhine	1. d4 e5 2. Nf3
+Englund Gambit Declined: Reversed Krebs	1. d4 e5 2. Nf3 e4 3. Nfd2
+Englund Gambit Declined: Reversed French	1. d4 e5 2. e3
+Englund Gambit Declined: Reversed Brooklyn	1. d4 e5 2. Nc3
+Borg Defense: Borg Gambit	1. d4 g5
+Kangaroo Defense	1. d4 e6 2. c4 Bb4+
+Dutch Defense	1. d4 f5
+Dutch Defense: Staunton Gambit	1. d4 f5 2. e4
+Dutch Defense: Raphael Variation	1. d4 f5 2. Nc3
+Dutch Defense: Korchnoi Attack	1. d4 f5 2. h3
+Dutch Defense: Fianchetto Attack	1. d4 f5 2. g3
+Dutch Defense: Leningrad Variation	1. d4 f5 2. g3 Nf6 3. Bg2 g6
+Dutch Defense: Leningrad Variation	1. d4 f5 2. c4 Nf6 3. g3 g6 4. Bg2 Bg7
+Dutch Defense: Classical Variation	1. d4 f5 2. c4 Nf6 3. g3 e6 4. Bg2 Be7
+Dutch Defense: Stonewall Variation	1. d4 f5 2. c4 Nf6 3. g3 e6 4. Bg2 d5
+Dutch Defense: Stonewall Variation	1. d4 e6 2. c4 f5 3. Nf3 Nf6 4. g3 d5 5. Bg2 c6
+Dutch Defense: Krejcik Gambit	1. d4 f5 2. g4
+Dutch Defense: Hopton Attack	1. d4 f5 2. Bg5
+Benoni Defense: Old Benoni	1. d4 c5
+Benoni Defense: Old Benoni	1. d4 c5 2. d5
+Benoni Defense: Benoni Gambit Accepted	1. d4 c5 2. dxc5
+Benoni Defense: Czech Benoni Defense	1. d4 Nf6 2. c4 c5 3. d5 e5
+Benoni Defense: Modern Variation	1. d4 Nf6 2. c4 c5 3. d5 e6
+Benoni Defense: Modern Variation	1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6
+Benoni Defense: Classical Variation	1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6 6. e4 g6 7. Nf3
+Benoni Defense: Taimanov Variation	1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6 6. e4 g6 7. f4 Bg7 8. Bb5+
+Benoni Defense: Fianchetto Variation	1. d4 Nf6 2. c4 c5 3. d5 e6 4. Nc3 exd5 5. cxd5 d6 6. Nf3 g6 7. g3
+Benko Gambit	1. d4 Nf6 2. c4 c5 3. d5 b5
+Benko Gambit Accepted	1. d4 Nf6 2. c4 c5 3. d5 b5 4. cxb5
+Benko Gambit Accepted: Fully Accepted Variation	1. d4 Nf6 2. c4 c5 3. d5 b5 4. cxb5 a6 5. bxa6
+Benko Gambit Declined: Quiet Line	1. d4 Nf6 2. c4 c5 3. d5 b5 4. Nf3
+Indian Defense	1. d4 Nf6
+Indian Defense: Knights Variation	1. d4 Nf6 2. Nf3
+Indian Defense: Normal Variation	1. d4 Nf6 2. c4
+Indian Defense: Seirawan Attack	1. d4 Nf6 2. c4 e6 3. Bg5
+Indian Defense: Wade-Tartakower Defense	1. d4 Nf6 2. Nf3 d6
+King's Indian Defense	1. d4 Nf6 2. c4 g6
+Indian Defense: Pawn Push Variation	1. d4 Nf6 2. d5
+Indian Defense: Gibbins-Weidenhagen Gambit	1. d4 Nf6 2. g4
+East Indian Defense	1. d4 Nf6 2. Nf3 g6
+London System	1. d4 Nf6 2. Nf3 g6 3. Bf4
+Trompowsky Attack	1. d4 Nf6 2. Bg5
+Trompowsky Attack: Classical Defense	1. d4 Nf6 2. Bg5 e6
+Trompowsky Attack: Raptor Variation	1. d4 Nf6 2. Bg5 Ne4 3. h4
+Trompowsky Attack: Edge Variation	1. d4 Nf6 2. Bg5 Ne4 3. Bh4
+Torre Attack	1. d4 Nf6 2. Nf3 e6 3. Bg5
+Torre Attack	1. d4 Nf6 2. Nf3 g6 3. Bg5
+Indian Defense: Budapest Defense	1. d4 Nf6 2. c4 e5
+Indian Defense: Budapest Defense, Fajarowicz Variation	1. d4 Nf6 2. c4 e5 3. dxe5 Ne4
+Indian Defense: Budapest Defense, Adler Variation	1. d4 Nf6 2. c4 e5 3. dxe5 Ng4 4. Nf3
+Indian Defense: Budapest Defense, Rubinstein Variation	1. d4 Nf6 2. c4 e5 3. dxe5 Ng4 4. Bf4
+Old Indian Defense	1. d4 Nf6 2. c4 d6
+Old Indian Defense: Normal Variation	1. d4 Nf6 2. c4 d6 3. Nc3 e5
+Old Indian Defense: Two Knights Variation	1. d4 Nf6 2. c4 d6 3. Nc3 e5 4. Nf3 Nbd7 5. e4
+Mexican Defense	1. d4 Nf6 2. c4 Nc6
+Queen's Gambit	1. d4 d5 2. c4
+Queen's Gambit Accepted	1. d4 d5 2. c4 dxc4
+Queen's Gambit Accepted: Old Variation	1. d4 d5 2. c4 dxc4 3. Nf3
+Queen's Gambit Accepted: Normal Variation	1. d4 d5 2. c4 dxc4 3. Nf3 Nf6
+Queen's Gambit Accepted: Classical Defense	1. d4 d5 2. c4 dxc4 3. Nf3 Nf6 4. e3 e6 5. Bxc4 c5
+Queen's Gambit Accepted: Central Variation	1. d4 d5 2. c4 dxc4 3. e4
+Queen's Gambit Accepted: Central Variation, McDonnell Defense	1. d4 d5 2. c4 dxc4 3. e4 e5
+Queen's Gambit Accepted: Saduleto Variation	1. d4 d5 2. c4 dxc4 3. e4 Nf6
+Queen's Gambit Accepted: Accelerated Mannheim Variation	1. d4 d5 2. c4 dxc4 3. Qa4+
+Queen's Gambit Accepted: Old Variation	1. d4 d5 2. c4 dxc4 3. e3
+Queen's Gambit Declined	1. d4 d5 2. c4 e6
+Queen's Gambit Declined: Normal Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6
+Queen's Gambit Declined: Three Knights Variation	1. d4 d5 2. c4 e6 3. Nf3 Nf6 4. Nc3
+Queen's Gambit Declined: Exchange Variation	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5
+Queen's Gambit Declined: Exchange Variation	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5
+Queen's Gambit Declined: Exchange Variation, Positional Variation	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. cxd5 exd5 5. Bg5
+Queen's Gambit Declined: Orthodox Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7
+Queen's Gambit Declined: Lasker Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 Ne4
+Queen's Gambit Declined: Tartakower Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6
+Queen's Gambit Declined: Cambridge Springs Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Nbd7 5. e3 c6 6. Nf3 Qa5
+Queen's Gambit Declined: Harrwitz Attack	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bf4
+Queen's Gambit Declined: Harrwitz Attack	1. d4 d5 2. c4 e6 3. Nf3 Nf6 4. Nc3 Be7 5. Bf4
+Queen's Gambit Declined: Ragozin Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Nf3 Bb4
+Queen's Gambit Declined: Vienna Variation	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Nf3 dxc4
+Queen's Gambit Declined: Semi-Tarrasch Defense	1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Nf3 c5
+Queen's Gambit Declined: Tarrasch Defense	1. d4 d5 2. c4 e6 3. Nc3 c5
+Queen's Gambit Declined: Tarrasch Defense	1. d4 d5 2. c4 e6 3. Nc3 c5 4. cxd5 exd5
+Queen's Gambit Declined: Alatortsev Variation	1. d4 d5 2. c4 e6 3. Nc3 Be7
+Queen's Gambit Declined: Queen's Knight Variation	1. d4 d5 2. c4 e6 3. Nc3
+Queen's Gambit Declined: Albin Countergambit	1. d4 d5 2. c4 e5
+Queen's Gambit Declined: Albin Countergambit, Lasker Trap	1. d4 d5 2. c4 e5 3. dxe5 d4 4. e3 Bb4+ 5. Bd2 dxe3 6. Bxb4 exf2+ 7. Ke2 fxg1=N+
+Queen's Gambit Declined: Albin Countergambit, Normal Line	1. d4 d5 2. c4 e5 3. dxe5 d4 4. Nf3 Nc6
+Queen's Gambit Declined: Chigorin Defense	1. d4 d5 2. c4 Nc6
+Queen's Gambit Declined: Baltic Defense	1. d4 d5 2. c4 Bf5
+Queen's Gambit Declined: Marshall Defense	1. d4 d5 2. c4 Nf6
+Queen's Gambit Declined: Austrian Defense	1. d4 d5 2. c4 c5
+Slav Defense	1. d4 d5 2. c4 c6
+Slav Defense: Exchange Variation	1. d4 d5 2. c4 c6 3. cxd5
+Slav Defense: Exchange Variation	1. d4 d5 2. c4 c6 3. cxd5 cxd5
+Slav Defense: Modern Line	1. d4 d5 2. c4 c6 3. Nf3
+Slav Defense: Modern Line	1. d4 d5 2. c4 c6 3. Nf3 Nf6
+Slav Defense: Quiet Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. e3
+Slav Defense: Three Knights Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3
+Slav Defense: Czech Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 dxc4 5. a4
+Slav Defense: Chebanenko Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 a6
+Slav Defense: Winawer Countergambit	1. d4 d5 2. c4 c6 3. Nc3 e5
+Semi-Slav Defense	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6
+Semi-Slav Defense: Normal Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. e3
+Semi-Slav Defense: Meran Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. e3 Nbd7 6. Bd3 dxc4 7. Bxc4 b5
+Semi-Slav Defense: Botvinnik System	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. Bg5 dxc4
+Semi-Slav Defense: Moscow Variation	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. Bg5 h6
+Semi-Slav Defense: Anti-Moscow Gambit	1. d4 d5 2. c4 c6 3. Nf3 Nf6 4. Nc3 e6 5. Bg5 h6 6. Bh4
+Semi-Slav Defense: Accelerated Move Order	1. d4 d5 2. c4 c6 3. Nc3 e6
+Semi-Slav Defense: Marshall Gambit	1. d4 d5 2. c4 c6 3. Nc3 e6 4. e4
+Catalan Opening	1. d4 Nf6 2. c4 e6 3. g3
+Catalan Opening	1. d4 Nf6 2. c4 e6 3. g3 d5
+Catalan Opening: Open Defense	1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 dxc4
+Catalan Opening: Closed	1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 Be7
+Catalan Opening: Closed	1. d4 Nf6 2. c4 e6 3. g3 d5 4. Bg2 Be7 5. Nf3 O-O 6. O-O
+Bogo-Indian Defense	1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+
+Bogo-Indian Defense: Exchange Variation	1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+ 4. Bd2 Bxd2+
+Bogo-Indian Defense: Nimzowitsch Variation	1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+ 4. Bd2 Qe7
+Bogo-Indian Defense: Grünfeld Variation	1. d4 Nf6 2. c4 e6 3. Nf3 Bb4+ 4. Nbd2
+Queen's Indian Defense	1. d4 Nf6 2. c4 e6 3. Nf3 b6
+Queen's Indian Defense: Fianchetto Variation	1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. g3
+Queen's Indian Defense: Kasparov-Petrosian Variation	1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. a3
+Queen's Indian Defense: Kasparov Variation	1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. Nc3
+Queen's Indian Defense: Spassky System	1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. e3
+Queen's Indian Defense: Fianchetto Variation, Nimzowitsch Variation	1. d4 Nf6 2. c4 e6 3. Nf3 b6 4. g3 Ba6
+Indian Defense: Anti-Nimzo-Indian	1. d4 Nf6 2. c4 e6 3. Nf3
+Nimzo-Indian Defense	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4
+Nimzo-Indian Defense: Classical Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qc2
+Nimzo-Indian Defense: Classical Variation, Noa Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qc2 d5
+Nimzo-Indian Defense: Classical Variation, Zurich Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qc2 Nc6
+Nimzo-Indian Defense: Normal Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3
+Nimzo-Indian Defense: Hübner Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 c5 5. Bd3 Nc6 6. Nf3 Bxc3+ 7. bxc3 d6
+Nimzo-Indian Defense: Normal Variation, Bernstein Defense	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 c5 7. O-O Nc6 8. a3 Bxc3 9. bxc3 dxc4 10. Bxc4 Qc7
+Nimzo-Indian Defense: Sämisch Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. a3
+Nimzo-Indian Defense: Kasparov Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Nf3
+Nimzo-Indian Defense: Leningrad Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Bg5
+Nimzo-Indian Defense: Spielmann Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Qb3
+Nimzo-Indian Defense: Three Knights Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. Nf3 c5
+Nimzo-Indian Defense: Romanishin Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. g3
+Nimzo-Indian Defense: St. Petersburg Variation	1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 b6
+Grünfeld Defense	1. d4 Nf6 2. c4 g6 3. Nc3 d5
+Grünfeld Defense: Exchange Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. cxd5 Nxd5 5. e4
+Grünfeld Defense: Exchange Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. cxd5 Nxd5 5. e4 Nxc3 6. bxc3 Bg7
+Grünfeld Defense: Exchange Variation, Modern Exchange Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. cxd5 Nxd5 5. e4 Nxc3 6. bxc3 Bg7 7. Nf3
+Grünfeld Defense: Russian Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. Nf3 Bg7 5. Qb3
+Grünfeld Defense: Three Knights Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. Nf3
+Grünfeld Defense: Three Knights Variation, Hungarian Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. Nf3 Bg7 5. Bf4
+Grünfeld Defense: Brinckmann Attack	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. Bf4
+Grünfeld Defense: Lutikov Gambit	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. f3
+Grünfeld Defense: Flohr Variation	1. d4 Nf6 2. c4 g6 3. Nc3 d5 4. Qa4+
+Grünfeld Defense: Counterthrust Variation	1. d4 Nf6 2. c4 g6 3. g3 d5
+Neo-Grünfeld Defense	1. d4 Nf6 2. c4 g6 3. g3 d5 4. Bg2
+Neo-Grünfeld Defense: Goglidze Attack	1. d4 Nf6 2. c4 g6 3. f3 d5
+King's Indian Defense	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7
+King's Indian Defense	1. d4 Nf6 2. c4 g6 3. Nf3 Bg7
+King's Indian Defense: Normal Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4
+King's Indian Defense: Normal Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6
+King's Indian Defense: Normal Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3
+King's Indian Defense: Normal Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O
+King's Indian Defense: Classical Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2
+King's Indian Defense: Classical Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5
+King's Indian Defense: Orthodox Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O
+King's Indian Defense: Orthodox Variation, Classical System	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6
+King's Indian Defense: Orthodox Variation, Mar del Plata Attack	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6 8. d5 Ne7 9. Ne1
+King's Indian Defense: Orthodox Variation, Bayonet Attack	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. O-O Nc6 8. d5 Ne7 9. b4
+King's Indian Defense: Petrosian Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. d5
+King's Indian Defense: Exchange Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nf3 O-O 6. Be2 e5 7. dxe5
+King's Indian Defense: Averbakh Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Be2 O-O 6. Bg5
+King's Indian Defense: Sämisch Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. f3
+King's Indian Defense: Four Pawns Attack	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. f4
+King's Indian Defense: Makogonov Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. h3
+King's Indian Defense: Smyslov Variation	1. d4 Nf6 2. c4 g6 3. Nf3 Bg7 4. Nc3 O-O 5. Bg5
+King's Indian Defense: Fianchetto Variation	1. d4 Nf6 2. c4 g6 3. Nf3 Bg7 4. g3
+King's Indian Defense: Fianchetto Variation	1. d4 Nf6 2. c4 g6 3. g3 Bg7 4. Bg2 O-O 5. Nf3 d6
+King's Indian Defense: Kramer Variation	1. d4 Nf6 2. c4 g6 3. Nc3 Bg7 4. e4 d6 5. Nge2
+Modern Defense: Averbakh System	1. d4 g6 2. c4 Bg7 3. Nc3 d6 4. e4
+Modern Defense	1. d4 g6 2. c4 Bg7
