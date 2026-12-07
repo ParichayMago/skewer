@@ -54,18 +54,47 @@ if your terminal font shows the chess symbols badly.
 
 ```
 ./target/release/skewer find games/ --opponent hargreaves
+./target/release/skewer find games/ --opponent caro_can --result loss --colour black
 ```
 
 `find` searches every `.pgn` file in a folder at once (you can also give
-files, or several folders). `--opponent` lists every game against that
-player, oldest first, with the file each game is in and its number there, so
-`skewer show games/league.pgn 3` opens it. The name is matched on whole
-words, ignoring case and order: `hargreaves` and `paul hargreaves` both find
-`Hargreaves, Paul`, but `knight` doesn't find `knightowl99`. If the name
-fits more than one player, they're named under the list with their number
-of games. Games played on the same day are put in order by their start time
-when the file has one (`UTCTime` or `StartTime`), and games without a date
-come last.
+files, or several folders) and lists the games that fit, oldest first, with
+the file each game is in and its number there, so
+`skewer show games/league.pgn 3` opens it. Give any of:
+
+| Option | |
+|---|---|
+| `--opponent NAME` | games against that player |
+| `--result win\|loss\|draw` | how the game went for you |
+| `--colour white\|black` | the colour you played (`--color` works too) |
+
+The opponent's name is matched on whole words, ignoring case and order:
+`hargreaves` and `paul hargreaves` both find `Hargreaves, Paul`, but `knight`
+doesn't find `knightowl99`. If the name fits more than one player, they're
+named under the list with their number of games. Games played on the same
+day are put in order by their start time when the file has one (`UTCTime` or
+`StartTime`), and games without a date come last.
+
+### Telling skewer who you are
+
+`--result` and `--colour` need to know which player is you. Tell skewer the
+names you play under once per folder:
+
+```
+./target/release/skewer me games/ "Reed, Milo" miloreed77
+```
+
+They're kept in `skewer-me.txt` in the folder, so they go wherever the folder
+goes; it's a plain list, one name per line, that you can also edit by hand.
+`skewer me games/` on its own shows the names, how many games each one is
+in, and how many games have none of them. Running it with more names adds
+them; `--forget NAME` takes one off. Names match the same way as
+`--opponent`, so `Reed, Milo` also covers `Milo Reed`.
+
+Once your names are known, `--opponent` only looks at the other player. If
+skewer can't tell which player is you in a game (neither name is yours, or
+both are), `--result` and `--colour` leave it out and say so under the list,
+naming the games so you can add a missing name.
 
 ## Tests
 

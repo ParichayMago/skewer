@@ -1,31 +1,42 @@
 mod browser;
 mod chess;
+mod me;
 mod pgn;
 mod search;
 mod table;
 mod viewer;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use pgn::Game;
-use search::Found;
+use search::{Colour, Filter, Outcome, PgnFile, Results};
 
 const USAGE: &str = "\
 Usage:
   skewer list <FILE.pgn>...
   skewer show <FILE.pgn> [NUMBER] [--ascii]
-  skewer find <FOLDER|FILE.pgn>... --opponent <NAME>
+  skewer find <FOLDER|FILE.pgn>... [--opponent <NAME>] [--result <RESULT>]
+              [--colour <COLOUR>]
+  skewer me <FOLDER> [NAME...] [--forget <NAME>...]
 
 Commands:
   list    List the games in one or more PGN files
   show    Pick a game from the file and step through it on a board. With a
           NUMBER (the # in `skewer list`) it opens that game straight away.
           --ascii draws pieces as letters.
-  find    Find games across a folder of PGN files (or the files given).
-          --opponent lists every game against NAME, oldest first. Each word
-          of NAME must be a whole word of the player's name; case and order
-          don't matter, so \"hargreaves\" finds \"Hargreaves, Paul\".";
+  find    Find games across a folder of PGN files (or the files given),
+          oldest first. Give one or more of:
+            --opponent NAME   games against NAME. Each word of NAME must be a
+                              whole word of the player's name; case and order
+                              don't matter, so \"hargreaves\" finds
+                              \"Hargreaves, Paul\".
+            --result RESULT   how the game went for you: win, loss or draw
+            --colour COLOUR   the colour you played: white or black
+          --result and --colour need your names (see `skewer me`).
+  me      Show or add the names you play under in FOLDER, so skewer knows
+          which player is you. They're kept in skewer-me.txt in the folder.
+          --forget removes the names given instead.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -39,6 +50,7 @@ fn main() -> ExitCode {
             }
         },
         Some("find") if args.len() > 1 => find(&args[1..]),
+        Some("me") if args.len() > 1 => me_command(&args[1..]),
         Some("-h" | "--help" | "help") => {
             println!("{USAGE}");
             ExitCode::SUCCESS
@@ -80,57 +92,78 @@ fn show(args: &[String]) -> Result<(), String> {
 }
 
 fn find(args: &[String]) -> ExitCode {
-    let mut opponent = None;
+    let mut filter = Filter::default();
     let mut paths = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
-        if arg == "--opponent" {
-            match rest.next() {
-                Some(name) => opponent = Some(name.as_str()),
-                None => return find_error("--opponent needs a name"),
-            }
-        } else if let Some(name) = arg.strip_prefix("--opponent=") {
-            opponent = Some(name);
-        } else if arg.starts_with("--") {
-            return find_error(&format!("unknown option {arg}"));
-        } else {
+        if !arg.starts_with("--") {
             paths.push(arg.clone());
+            continue;
+        }
+        let (option, inline) = match arg.split_once('=') {
+            Some((option, value)) => (option, Some(value)),
+            None => (arg.as_str(), None),
+        };
+        if !["--opponent", "--result", "--colour", "--color"].contains(&option) {
+            return find_error(&format!("unknown option {arg}"));
+        }
+        let Some(value) = inline.or_else(|| rest.next().map(String::as_str)) else {
+            return find_error(&format!("{option} needs a value"));
+        };
+        match option {
+            "--opponent" => filter.opponent = Some(value),
+            "--result" => match parse_outcome(value) {
+                Some(outcome) => filter.outcome = Some(outcome),
+                None => {
+                    return find_error(&format!("'{value}' isn't a result; use win, loss or draw"));
+                }
+            },
+            _ => match parse_colour(value) {
+                Some(colour) => filter.colour = Some(colour),
+                None => {
+                    return find_error(&format!("'{value}' isn't a colour; use white or black"));
+                }
+            },
         }
     }
-    let Some(opponent) = opponent.filter(|n| !n.trim().is_empty()) else {
-        return find_error("say who to look for with --opponent <NAME>");
-    };
+    filter.opponent = filter.opponent.filter(|n| !n.trim().is_empty());
+    if filter.opponent.is_none() && !filter.needs_me() {
+        return find_error("say what to look for with --opponent, --result or --colour");
+    }
     if paths.is_empty() {
         return find_error("give a folder or PGN files to search");
     }
 
-    let (files, errors) = search::pgn_files(&paths);
-    let mut failed = !errors.is_empty();
-    for err in errors {
-        eprintln!("skewer: {err}");
-    }
-    let mut read: Vec<(PathBuf, Vec<Game>)> = Vec::new();
-    for path in files {
-        match std::fs::read(&path) {
-            Ok(bytes) => {
-                let games = pgn::parse_games(&pgn::decode(&bytes));
-                read.push((path, games));
-            }
-            Err(err) => {
-                eprintln!("skewer: {}: {err}", path.display());
-                failed = true;
-            }
-        }
-    }
-    if read.is_empty() {
+    let (files, failed) = read_pgn_files(&paths);
+    if files.is_empty() {
         if !failed {
             eprintln!("skewer: no PGN files in {}", paths.join(", "));
         }
         return ExitCode::FAILURE;
     }
+    if filter.needs_me() {
+        let mut nameless: Vec<&Path> = Vec::new();
+        for file in files.iter().filter(|f| f.me.is_empty()) {
+            let folder = me::folder_of(&file.path);
+            if !nameless.contains(&folder) {
+                nameless.push(folder);
+            }
+        }
+        if let Some(folder) = nameless.first() {
+            let folders: Vec<String> = nameless.iter().map(|f| f.display().to_string()).collect();
+            eprintln!(
+                "skewer: --result and --colour need to know which player is you, and \
+                 there are no names saved for {}. Tell skewer once with:\n  \
+                 skewer me {} \"Your Name\" your_online_name",
+                folders.join(", "),
+                folder.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    }
 
-    let found = search::against(&read, opponent);
-    print!("{}", render_found(&found, opponent, read.len()));
+    let results = search::find(&files, &filter);
+    print!("{}", render_found(&results, &filter, files.len()));
     if failed {
         ExitCode::FAILURE
     } else {
@@ -138,45 +171,251 @@ fn find(args: &[String]) -> ExitCode {
     }
 }
 
+fn parse_outcome(value: &str) -> Option<Outcome> {
+    match value.to_lowercase().as_str() {
+        "win" | "wins" | "won" => Some(Outcome::Win),
+        "loss" | "losses" | "lost" | "lose" => Some(Outcome::Loss),
+        "draw" | "draws" | "drawn" => Some(Outcome::Draw),
+        _ => None,
+    }
+}
+
+fn parse_colour(value: &str) -> Option<Colour> {
+    match value.to_lowercase().as_str() {
+        "white" | "w" => Some(Colour::White),
+        "black" | "b" => Some(Colour::Black),
+        _ => None,
+    }
+}
+
+/// Reads the PGN files in `paths` (see `search::pgn_files`) with the names
+/// saved for their folders. Problems are reported as they're met; the flag
+/// says whether there were any.
+fn read_pgn_files(paths: &[String]) -> (Vec<PgnFile>, bool) {
+    let (found, errors) = search::pgn_files(paths);
+    let mut failed = !errors.is_empty();
+    for err in errors {
+        eprintln!("skewer: {err}");
+    }
+    let mut names: Vec<(PathBuf, Vec<String>)> = Vec::new();
+    let mut files = Vec::new();
+    for path in found {
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                eprintln!("skewer: {}: {err}", path.display());
+                failed = true;
+                continue;
+            }
+        };
+        let folder = me::folder_of(&path);
+        let me = match names.iter().find(|(f, _)| f == folder) {
+            Some((_, me)) => me.clone(),
+            None => {
+                let me = me::load(folder).unwrap_or_else(|err| {
+                    eprintln!("skewer: {}: {err}", me::file_in(folder).display());
+                    failed = true;
+                    None
+                });
+                let me = me.unwrap_or_default();
+                names.push((folder.to_path_buf(), me.clone()));
+                me
+            }
+        };
+        let games = pgn::parse_games(&pgn::decode(&bytes));
+        files.push(PgnFile { path, games, me });
+    }
+    (files, failed)
+}
+
 fn find_error(message: &str) -> ExitCode {
     eprintln!("skewer: {message}\n\n{USAGE}");
     ExitCode::from(2)
 }
 
-fn render_found(found: &[Found], opponent: &str, files: usize) -> String {
-    let plural = |n: usize, word: &str| format!("{n} {word}{}", if n == 1 { "" } else { "s" });
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
+    let (one, many) = match filter.outcome {
+        None => ("game", "games"),
+        Some(Outcome::Win) => ("win", "wins"),
+        Some(Outcome::Draw) => ("draw", "draws"),
+        Some(Outcome::Loss) => ("loss", "losses"),
+    };
+    let colour = match filter.colour {
+        None => "",
+        Some(Colour::White) => " with White",
+        Some(Colour::Black) => " with Black",
+    };
+    let against = filter
+        .opponent
+        .map(|name| format!(" against \"{name}\""))
+        .unwrap_or_default();
+    let found = &results.found;
+
+    let mut out = String::new();
     if found.is_empty() {
-        return format!(
-            "No games against \"{opponent}\" in {}.\n",
-            plural(files, "PGN file")
-        );
-    }
-    let table = table::found_table(found);
-    let mut out = format!("{}\n", table.header);
-    for row in &table.rows {
-        out.push_str(row);
+        out.push_str(&format!(
+            "No {many}{colour}{against} in {}.\n",
+            count(files, "PGN file", "PGN files")
+        ));
+    } else {
+        let table = table::found_table(found);
+        out.push_str(&format!("{}\n", table.header));
+        for row in &table.rows {
+            out.push_str(row);
+            out.push('\n');
+        }
         out.push('\n');
-    }
-    out.push('\n');
-    let games = plural(found.len(), "game");
-    match search::opponents(found, opponent).as_slice() {
-        [(name, _)] => out.push_str(&format!("{games} against {name}\n")),
-        names => {
-            out.push_str(&format!(
-                "{games} against {} players matching \"{opponent}\":\n",
-                names.len()
-            ));
-            let width = names
-                .iter()
-                .map(|(n, _)| n.chars().count())
-                .max()
-                .unwrap_or(0);
-            for (name, count) in names {
-                let pad = width - name.chars().count();
-                out.push_str(&format!("  {name}{}  {count}\n", " ".repeat(pad)));
+        let total = count(found.len(), one, many);
+        let opponents = match filter.opponent {
+            Some(name) => search::opponents(found, name),
+            None => Vec::new(),
+        };
+        match (filter.opponent, opponents.as_slice()) {
+            (None, _) | (_, []) => out.push_str(&format!("{total}{colour}\n")),
+            (_, [(name, _)]) => out.push_str(&format!("{total}{colour} against {name}\n")),
+            (Some(query), names) => {
+                out.push_str(&format!(
+                    "{total}{colour} against {} players matching \"{query}\":\n",
+                    names.len()
+                ));
+                let width = names
+                    .iter()
+                    .map(|(n, _)| n.chars().count())
+                    .max()
+                    .unwrap_or(0);
+                for (name, count) in names {
+                    let pad = width - name.chars().count();
+                    out.push_str(&format!("  {name}{}  {count}\n", " ".repeat(pad)));
+                }
             }
         }
     }
+
+    if !results.unsure.is_empty() {
+        const SHOWN: usize = 5;
+        out.push_str(&format!(
+            "\nLeft out {}{against} where skewer can't tell which player is you:\n",
+            count(results.unsure.len(), "game", "games")
+        ));
+        for f in results.unsure.iter().take(SHOWN) {
+            let player = |side| table::known(f.game.tag(side)).unwrap_or("?");
+            out.push_str(&format!(
+                "  {} #{}  {} - {}\n",
+                f.path.display(),
+                f.number,
+                player("White"),
+                player("Black")
+            ));
+        }
+        if results.unsure.len() > SHOWN {
+            out.push_str(&format!("  and {} more\n", results.unsure.len() - SHOWN));
+        }
+        let folder = me::folder_of(results.unsure[0].path).display().to_string();
+        out.push_str(&format!(
+            "If one of these names is you, add it with `skewer me {folder} \"NAME\"`.\n"
+        ));
+    }
+    out
+}
+
+fn me_command(args: &[String]) -> ExitCode {
+    let folder = Path::new(&args[0]);
+    let forget = args[1..].iter().any(|a| a == "--forget");
+    let given: Vec<String> = args[1..]
+        .iter()
+        .filter(|a| *a != "--forget")
+        .map(|a| a.trim().to_string())
+        .filter(|a| !a.is_empty())
+        .collect();
+    if let Some(option) = given.iter().find(|a| a.starts_with("--")) {
+        return find_error(&format!("unknown option {option}"));
+    }
+    if !folder.is_dir() {
+        eprintln!("skewer: {}: not a folder", folder.display());
+        return ExitCode::FAILURE;
+    }
+    let saved = match me::load(folder) {
+        Ok(saved) => saved,
+        Err(err) => {
+            eprintln!("skewer: {}: {err}", me::file_in(folder).display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut names = saved.clone().unwrap_or_default();
+    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    for name in &given {
+        let known = names.iter().position(|n| same(n, name));
+        match (forget, known) {
+            (false, None) => names.push(name.clone()),
+            (false, Some(_)) => {}
+            (true, Some(i)) => {
+                names.remove(i);
+            }
+            (true, None) => eprintln!("skewer: \"{name}\" wasn't one of your names"),
+        }
+    }
+    let changed = saved.as_ref() != Some(&names) && !(saved.is_none() && names.is_empty());
+    if changed && let Err(err) = me::save(folder, &names) {
+        eprintln!("skewer: {}: {err}", me::file_in(folder).display());
+        return ExitCode::FAILURE;
+    }
+
+    let (files, failed) = read_pgn_files(&[args[0].clone()]);
+    print!("{}", render_me(folder, &names, &files));
+    if failed {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn render_me(path: &Path, names: &[String], files: &[PgnFile]) -> String {
+    let folder = path.display();
+    if names.is_empty() {
+        return format!(
+            "skewer doesn't know your names in {folder} yet. Tell it with:\n  \
+             skewer me {folder} \"Your Name\" your_online_name\n"
+        );
+    }
+    let games: Vec<&Game> = files.iter().flat_map(|f| &f.games).collect();
+    let mut out = format!(
+        "Your names in {folder} (kept in {}):\n",
+        me::file_in(path).display()
+    );
+    let width = names.iter().map(|n| n.chars().count()).max().unwrap_or(0);
+    for name in names {
+        let played = games
+            .iter()
+            .filter(|g| search::players(g).any(|p| search::name_matches(name, p)))
+            .count();
+        let pad = width - name.chars().count();
+        out.push_str(&format!(
+            "  {name}{}  {}\n",
+            " ".repeat(pad),
+            count(played, "game", "games")
+        ));
+    }
+    let unsure = games
+        .iter()
+        .filter(|g| search::my_colour(names, g).is_none())
+        .count();
+    out.push('\n');
+    out.push_str(&match (unsure, games.len()) {
+        (_, 0) => "There are no games in the folder yet.\n".to_string(),
+        (0, total) => format!(
+            "skewer can tell which player is you in all {}.\n",
+            count(total, "game", "games")
+        ),
+        (unsure, total) => format!(
+            "In {unsure} of the {}, skewer can't tell which player is you; \
+             `skewer find` leaves those out when it needs to know.\n",
+            count(total, "game", "games")
+        ),
+    });
     out
 }
 
@@ -249,28 +488,38 @@ mod tests {
         );
     }
 
-    fn found_in(files: &[(PathBuf, Vec<Game>)], name: &str) -> String {
-        render_found(&search::against(files, name), name, files.len())
+    fn pgn_file(path: &str, me: &[&str], pgn: &str) -> PgnFile {
+        PgnFile {
+            path: PathBuf::from(path),
+            games: pgn::parse_games(pgn),
+            me: me.iter().map(|n| n.to_string()).collect(),
+        }
+    }
+
+    fn found_in(files: &[PgnFile], name: &str) -> String {
+        let filter = Filter {
+            opponent: Some(name),
+            ..Filter::default()
+        };
+        render_found(&search::find(files, &filter), &filter, files.len())
     }
 
     #[test]
     fn found_games_show_where_they_are() {
         let files = [
-            (
-                PathBuf::from("games/league.pgn"),
-                pgn::parse_games(
-                    "[Event \"League\"][Date \"2026.11.04\"][White \"Dee\"][Black \"Hargreaves, Paul\"]\
-                     [Result \"1/2-1/2\"] 1. d4 d5 1/2-1/2\n\
-                     [Event \"League\"][Date \"2026.11.25\"][White \"Okafor, James\"][Black \"Dee\"]\
-                     [Result \"0-1\"] 1. d4 d5 0-1\n",
-                ),
+            pgn_file(
+                "games/league.pgn",
+                &[],
+                "[Event \"League\"][Date \"2026.11.04\"][White \"Dee\"][Black \"Hargreaves, Paul\"]\
+                 [Result \"1/2-1/2\"] 1. d4 d5 1/2-1/2\n\
+                 [Event \"League\"][Date \"2026.11.25\"][White \"Okafor, James\"][Black \"Dee\"]\
+                 [Result \"0-1\"] 1. d4 d5 0-1\n",
             ),
-            (
-                PathBuf::from("games/online-2026-10.pgn"),
-                pgn::parse_games(
-                    "[Event \"Rated Blitz\"][Date \"2026.10.30\"][White \"Hargreaves, Paul\"]\
-                     [Black \"dee_plays\"][Result \"1-0\"] 1. e4 e5 2. Nf3 1-0\n",
-                ),
+            pgn_file(
+                "games/online-2026-10.pgn",
+                &[],
+                "[Event \"Rated Blitz\"][Date \"2026.10.30\"][White \"Hargreaves, Paul\"]\
+                 [Black \"dee_plays\"][Result \"1-0\"] 1. e4 e5 2. Nf3 1-0\n",
             ),
         ];
         assert_eq!(
@@ -291,13 +540,12 @@ Date        White             Black             Result   Moves  Event        Fil
 
     #[test]
     fn several_players_matching_are_named() {
-        let files = [(
-            PathBuf::from("league.pgn"),
-            pgn::parse_games(
-                "[White \"Dee\"][Black \"Smith, Anna\"] *\n\
-                 [White \"Smith, Tom\"][Black \"Dee\"] *\n\
-                 [White \"Smith, Anna\"][Black \"Dee\"] *\n",
-            ),
+        let files = [pgn_file(
+            "league.pgn",
+            &[],
+            "[White \"Dee\"][Black \"Smith, Anna\"] *\n\
+             [White \"Smith, Tom\"][Black \"Dee\"] *\n\
+             [White \"Smith, Anna\"][Black \"Dee\"] *\n",
         )];
         let out = found_in(&files, "smith");
         assert!(
@@ -306,6 +554,93 @@ Date        White             Black             Result   Moves  Event        Fil
             ),
             "{out}"
         );
+    }
+
+    fn milo_files() -> [PgnFile; 2] {
+        let me = ["Reed, Milo", "miloreed77"];
+        [
+            pgn_file(
+                "games/league.pgn",
+                &me,
+                "[Event \"League\"][Date \"2026.09.16\"][White \"caro_can\"][Black \"Reed, Milo\"]\
+                 [Result \"1-0\"] 1. e4 c6 1-0\n",
+            ),
+            pgn_file(
+                "games/online.pgn",
+                &me,
+                "[Event \"Blitz\"][Date \"2026.10.02\"][White \"caro_can\"][Black \"miloreed77\"]\
+                 [Result \"1-0\"] 1. e4 c6 2. d4 1-0\n\
+                 [Event \"Blitz\"][Date \"2026.10.03\"][White \"caro_can\"][Black \"miloreed77\"]\
+                 [Result \"0-1\"] 1. e4 c6 0-1\n\
+                 [Event \"Blitz\"][Date \"2026.10.04\"][White \"caro_can\"][Black \"milo_alt\"]\
+                 [Result \"1-0\"] 1. e4 c6 1-0\n",
+            ),
+        ]
+    }
+
+    #[test]
+    fn my_losses_with_black_against_someone() {
+        let files = milo_files();
+        let filter = Filter {
+            opponent: Some("caro_can"),
+            colour: Some(Colour::Black),
+            outcome: Some(Outcome::Loss),
+        };
+        assert_eq!(
+            render_found(&search::find(&files, &filter), &filter, files.len()),
+            "\
+Date        White     Black       Result  Moves  Event   File              #
+2026.09.16  caro_can  Reed, Milo  1-0         1  League  games/league.pgn  1
+2026.10.02  caro_can  miloreed77  1-0         2  Blitz   games/online.pgn  1
+
+2 losses with Black against caro_can
+
+Left out 1 game against \"caro_can\" where skewer can't tell which player is you:
+  games/online.pgn #3  caro_can - milo_alt
+If one of these names is you, add it with `skewer me games \"NAME\"`.
+"
+        );
+
+        let filter = Filter {
+            colour: Some(Colour::White),
+            outcome: Some(Outcome::Draw),
+            ..Filter::default()
+        };
+        let out = render_found(&search::find(&files, &filter), &filter, files.len());
+        assert!(
+            out.starts_with("No draws with White in 2 PGN files.\n\nLeft out 1 game where"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn me_shows_each_name_and_the_games_it_cant_place() {
+        let files = milo_files();
+        let names = ["Reed, Milo".to_string(), "miloreed77".to_string()];
+        assert_eq!(
+            render_me(Path::new("games"), &names, &files),
+            "\
+Your names in games (kept in games/skewer-me.txt):
+  Reed, Milo  1 game
+  miloreed77  2 games
+
+In 1 of the 4 games, skewer can't tell which player is you; `skewer find` leaves those out when it needs to know.
+"
+        );
+        assert!(render_me(Path::new("games"), &[], &files).starts_with(
+            "skewer doesn't know your names in games yet. Tell it with:\n  skewer me games \"Your Name\""
+        ));
+    }
+
+    #[test]
+    fn results_and_colours_are_read_loosely() {
+        assert_eq!(parse_outcome("Lost"), Some(Outcome::Loss));
+        assert_eq!(parse_outcome("wins"), Some(Outcome::Win));
+        assert_eq!(parse_outcome("draw"), Some(Outcome::Draw));
+        assert_eq!(parse_outcome("1-0"), None);
+        assert_eq!(parse_colour("Black"), Some(Colour::Black));
+        assert_eq!(parse_colour("w"), Some(Colour::White));
+        assert_eq!(parse_colour("red"), None);
     }
 
     #[test]

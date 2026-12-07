@@ -5,6 +5,14 @@ use std::path::{Path, PathBuf};
 use crate::pgn::Game;
 use crate::table::known;
 
+/// A PGN file that has been read, with the names you play under in it (from
+/// the `skewer-me.txt` next to it; empty if there isn't one).
+pub struct PgnFile {
+    pub path: PathBuf,
+    pub games: Vec<Game>,
+    pub me: Vec<String>,
+}
+
 /// A game found in one of the files searched.
 pub struct Found<'a> {
     pub path: &'a Path,
@@ -12,6 +20,64 @@ pub struct Found<'a> {
     /// `skewer show` number them.
     pub number: usize,
     pub game: &'a Game,
+    /// The side you played, when your names tell which one it is.
+    pub me: Option<Colour>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Colour {
+    White,
+    Black,
+}
+
+impl Colour {
+    fn tag(self) -> &'static str {
+        match self {
+            Colour::White => "White",
+            Colour::Black => "Black",
+        }
+    }
+
+    fn other(self) -> Colour {
+        match self {
+            Colour::White => Colour::Black,
+            Colour::Black => Colour::White,
+        }
+    }
+}
+
+/// How a game went for you.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Win,
+    Draw,
+    Loss,
+}
+
+/// What to look for. Each part that's given narrows the search.
+#[derive(Default)]
+pub struct Filter<'a> {
+    /// Matched against your opponent's name (see `name_matches`), or against
+    /// either player in games where skewer can't tell which one is you.
+    pub opponent: Option<&'a str>,
+    pub colour: Option<Colour>,
+    pub outcome: Option<Outcome>,
+}
+
+impl Filter<'_> {
+    /// Whether the filter can only be applied knowing which player is you.
+    pub fn needs_me(&self) -> bool {
+        self.colour.is_some() || self.outcome.is_some()
+    }
+}
+
+pub struct Results<'a> {
+    /// The games found, oldest first.
+    pub found: Vec<Found<'a>>,
+    /// Games the filter needed to know your side in, but neither player (or
+    /// both) had one of your names. They're left out of `found`; only those
+    /// that matched the rest of the filter are counted.
+    pub unsure: Vec<Found<'a>>,
 }
 
 /// The PGN files to search: folders are replaced by the `.pgn` files directly
@@ -49,31 +115,80 @@ fn is_pgn(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("pgn"))
 }
 
-/// Every game where White or Black is `name` (see `name_matches`), oldest
-/// first.
-pub fn against<'a>(files: &'a [(PathBuf, Vec<Game>)], name: &str) -> Vec<Found<'a>> {
-    let mut found: Vec<Found> = files
-        .iter()
-        .flat_map(|(path, games)| {
-            games.iter().enumerate().map(move |(i, game)| Found {
-                path,
+pub fn find<'a>(files: &'a [PgnFile], filter: &Filter) -> Results<'a> {
+    let mut results = Results {
+        found: Vec::new(),
+        unsure: Vec::new(),
+    };
+    for file in files {
+        for (i, game) in file.games.iter().enumerate() {
+            let me = my_colour(&file.me, game);
+            let found = Found {
+                path: &file.path,
                 number: i + 1,
                 game,
-            })
-        })
-        .filter(|f| players(f.game).any(|p| name_matches(name, p)))
-        .collect();
+                me,
+            };
+            let opponent_fits = filter
+                .opponent
+                .is_none_or(|name| opponent_names(&found).any(|player| name_matches(name, player)));
+            if !opponent_fits {
+                continue;
+            }
+            let Some(me) = me else {
+                if filter.needs_me() {
+                    results.unsure.push(found);
+                } else {
+                    results.found.push(found);
+                }
+                continue;
+            };
+            if filter.colour.is_none_or(|c| c == me)
+                && filter.outcome.is_none_or(|o| outcome(game, me) == Some(o))
+            {
+                results.found.push(found);
+            }
+        }
+    }
     // Stable, so games with the same date and time stay in file order.
-    found.sort_by_cached_key(|f| when(f.game));
-    found
+    results.found.sort_by_cached_key(|f| when(f.game));
+    results
 }
 
-/// The players in `found` that `name` matched, each with how many of the games
-/// they played, in the order they first appear.
+/// The side you played: the one whose player has one of `me`'s names, when
+/// exactly one does.
+pub fn my_colour(me: &[String], game: &Game) -> Option<Colour> {
+    let is_me = |colour: Colour| {
+        known(game.tag(colour.tag())).is_some_and(|p| me.iter().any(|n| name_matches(n, p)))
+    };
+    match (is_me(Colour::White), is_me(Colour::Black)) {
+        (true, false) => Some(Colour::White),
+        (false, true) => Some(Colour::Black),
+        _ => None,
+    }
+}
+
+/// How the game went for whoever played `colour`, if it has a result.
+pub fn outcome(game: &Game, colour: Colour) -> Option<Outcome> {
+    let white = match game.result()?.trim() {
+        "1-0" => Outcome::Win,
+        "0-1" => Outcome::Loss,
+        "1/2-1/2" => Outcome::Draw,
+        _ => return None,
+    };
+    Some(match (colour, white) {
+        (Colour::Black, Outcome::Win) => Outcome::Loss,
+        (Colour::Black, Outcome::Loss) => Outcome::Win,
+        _ => white,
+    })
+}
+
+/// The players in `found` that `name` matched as opponents, each with how
+/// many of the games they played, in the order they first appear.
 pub fn opponents<'a>(found: &[Found<'a>], name: &str) -> Vec<(&'a str, usize)> {
     let mut names: Vec<(&str, usize)> = Vec::new();
     for f in found {
-        for player in players(f.game).filter(|p| name_matches(name, p)) {
+        for player in opponent_names(f).filter(|p| name_matches(name, p)) {
             match names.iter_mut().find(|(n, _)| *n == player) {
                 Some((_, count)) => *count += 1,
                 None => names.push((player, 1)),
@@ -83,7 +198,19 @@ pub fn opponents<'a>(found: &[Found<'a>], name: &str) -> Vec<(&'a str, usize)> {
     names
 }
 
-fn players(game: &Game) -> impl Iterator<Item = &str> {
+/// Your opponent's name, or both players' when it isn't known which is you.
+fn opponent_names<'a>(found: &Found<'a>) -> impl Iterator<Item = &'a str> + use<'a> {
+    let game = found.game;
+    let sides = match found.me {
+        Some(me) => vec![me.other()],
+        None => vec![Colour::White, Colour::Black],
+    };
+    sides
+        .into_iter()
+        .filter_map(move |side| known(game.tag(side.tag())))
+}
+
+pub fn players(game: &Game) -> impl Iterator<Item = &str> {
     ["White", "Black"]
         .into_iter()
         .filter_map(|side| known(game.tag(side)))
@@ -138,8 +265,20 @@ mod tests {
         assert!(!name_matches("  ", "Hargreaves, Paul"));
     }
 
-    fn file(name: &str, pgn: &str) -> (PathBuf, Vec<Game>) {
-        (PathBuf::from(name), parse_games(pgn))
+    fn file(name: &str, pgn: &str) -> PgnFile {
+        PgnFile {
+            path: PathBuf::from(name),
+            games: parse_games(pgn),
+            me: Vec::new(),
+        }
+    }
+
+    fn against<'a>(files: &'a [PgnFile], name: &str) -> Vec<Found<'a>> {
+        let filter = Filter {
+            opponent: Some(name),
+            ..Filter::default()
+        };
+        find(files, &filter).found
     }
 
     fn listed(found: &[Found]) -> Vec<String> {
@@ -196,6 +335,112 @@ mod tests {
                 "online.pgn 1"
             ]
         );
+    }
+
+    fn my_files() -> [PgnFile; 2] {
+        let me = vec!["Reed, Milo".to_string(), "miloreed77".to_string()];
+        [
+            PgnFile {
+                me: me.clone(),
+                ..file(
+                    "league.pgn",
+                    "[Date \"2026.09.16\"][White \"caro_can\"][Black \"Milo Reed\"][Result \"1-0\"] *\n\
+                     [Date \"2026.09.30\"][White \"Reed, Milo\"][Black \"caro_can\"][Result \"0-1\"] *\n",
+                )
+            },
+            PgnFile {
+                me,
+                ..file(
+                    "online.pgn",
+                    "[Date \"2026.10.01\"][White \"caro_can\"][Black \"miloreed77\"][Result \"0-1\"] *\n\
+                     [Date \"2026.10.02\"][White \"caro_can\"][Black \"miloreed77\"][Result \"1-0\"] *\n\
+                     [Date \"2026.10.03\"][White \"caro_can\"][Black \"milo_alt\"][Result \"1-0\"] *\n\
+                     [Date \"2026.10.04\"][White \"knightfall\"][Black \"miloreed77\"][Result \"1-0\"] *\n\
+                     [Date \"2026.10.05\"][White \"caro_can\"][Black \"miloreed77\"] *\n",
+                )
+            },
+        ]
+    }
+
+    #[test]
+    fn narrows_by_how_the_game_went_for_me_and_my_colour() {
+        let files = my_files();
+        let losses_with_black = Filter {
+            opponent: Some("caro_can"),
+            colour: Some(Colour::Black),
+            outcome: Some(Outcome::Loss),
+        };
+        let results = find(&files, &losses_with_black);
+        assert_eq!(listed(&results.found), ["league.pgn 1", "online.pgn 2"]);
+        // Played as milo_alt, so skewer can't tell this was a loss with Black.
+        assert_eq!(listed(&results.unsure), ["online.pgn 3"]);
+
+        let all_losses = Filter {
+            outcome: Some(Outcome::Loss),
+            ..Filter::default()
+        };
+        assert_eq!(
+            listed(&find(&files, &all_losses).found),
+            [
+                "league.pgn 1",
+                "league.pgn 2",
+                "online.pgn 2",
+                "online.pgn 4"
+            ]
+        );
+
+        let wins_with_white = Filter {
+            colour: Some(Colour::White),
+            outcome: Some(Outcome::Win),
+            ..Filter::default()
+        };
+        assert!(find(&files, &wins_with_white).found.is_empty());
+    }
+
+    #[test]
+    fn the_opponent_is_the_player_who_isnt_me() {
+        let files = my_files();
+        // milo_alt isn't one of my names, so either side can be the opponent.
+        assert_eq!(listed(&against(&files, "milo_alt")), ["online.pgn 3"]);
+        assert!(against(&files, "reed milo").is_empty());
+        assert!(against(&files, "miloreed77").is_empty());
+        let found = against(&files, "caro_can");
+        assert_eq!(found.len(), 6);
+        assert_eq!(opponents(&found, "caro_can"), [("caro_can", 6)]);
+    }
+
+    #[test]
+    fn my_colour_needs_exactly_one_side_to_be_me() {
+        let me = ["Reed, Milo".to_string()];
+        let game = |pgn: &str| parse_games(pgn).remove(0);
+        let colour = |pgn| my_colour(&me, &game(pgn));
+        assert_eq!(
+            colour("[White \"Reed, Milo\"][Black \"x\"] *"),
+            Some(Colour::White)
+        );
+        assert_eq!(
+            colour("[White \"x\"][Black \"MILO REED\"] *"),
+            Some(Colour::Black)
+        );
+        assert_eq!(colour("[White \"x\"][Black \"y\"] *"), None);
+        assert_eq!(
+            colour("[White \"Reed, Milo\"][Black \"Milo Reed\"] *"),
+            None
+        );
+        assert_eq!(my_colour(&[], &game("[White \"Reed, Milo\"] *")), None);
+    }
+
+    #[test]
+    fn outcome_is_from_the_given_side() {
+        let game = |result: &str| parse_games(&format!("[Result \"{result}\"] *")).remove(0);
+        assert_eq!(outcome(&game("1-0"), Colour::White), Some(Outcome::Win));
+        assert_eq!(outcome(&game("1-0"), Colour::Black), Some(Outcome::Loss));
+        assert_eq!(outcome(&game("0-1"), Colour::Black), Some(Outcome::Win));
+        assert_eq!(
+            outcome(&game("1/2-1/2"), Colour::Black),
+            Some(Outcome::Draw)
+        );
+        assert_eq!(outcome(&game("*"), Colour::White), None);
     }
 
     #[test]
