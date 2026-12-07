@@ -43,6 +43,9 @@ the side line through on the board, and Esc to come back. Moves with a
 comment or a side line are marked `*` in the move list. Clock and engine data that sites store in comments (`[%clk ...]`,
 `[%eval ...]`) is left out.
 
+Add `--ascii` to draw pieces as letters (white upper case, black lower case)
+if your terminal font shows the chess symbols badly.
+
 ## Finding games
 
 ```
@@ -59,9 +62,6 @@ fits more than one player, they're named under the list with their number
 of games. Games played on the same day are put in order by their start time
 when the file has one (`UTCTime` or `StartTime`), and games without a date
 come last.
-
-Add `--ascii` to draw pieces as letters (white upper case, black lower case)
-if your terminal font shows the chess symbols badly.
 
 ## Tests
 
