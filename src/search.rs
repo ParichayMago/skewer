@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::chess::Position;
+use crate::dates::{Fit, Range};
 use crate::openings;
 use crate::pgn::{self, Game};
 use crate::table::known;
@@ -75,6 +76,8 @@ pub struct Filter<'a> {
     pub opening: Option<&'a str>,
     /// A position the game has to reach, by any move order.
     pub position: Option<&'a Target>,
+    /// When the game has to have been played.
+    pub dates: Option<Range>,
 }
 
 /// A position to look for, given as moves that lead to it.
@@ -133,6 +136,9 @@ pub struct Results<'a> {
     /// both) had one of your names. They're left out of `found`; only those
     /// that matched the rest of the filter are counted.
     pub unsure: Vec<Found<'a>>,
+    /// Games that fit the rest of the filter but whose date is missing or too
+    /// incomplete to tell whether they're in the range asked for.
+    pub undated: Vec<Found<'a>>,
 }
 
 /// The PGN files to search: folders are replaced by the `.pgn` files directly
@@ -174,6 +180,7 @@ pub fn find<'a>(files: &'a [PgnFile], filter: &Filter) -> Results<'a> {
     let mut results = Results {
         found: Vec::new(),
         unsure: Vec::new(),
+        undated: Vec::new(),
     };
     for file in files {
         for (i, game) in file.games.iter().enumerate() {
@@ -193,20 +200,27 @@ pub fn find<'a>(files: &'a [PgnFile], filter: &Filter) -> Results<'a> {
                 .opening
                 .is_none_or(|q| found.opening.is_some_and(|o| openings::matches(q, o)));
             let position_fits = filter.position.is_none() || found.reached.is_some();
-            if !opponent_fits || !opening_fits || !position_fits {
+            let date_fit = filter.dates.map_or(Fit::In, |range| range.fits(game));
+            if !opponent_fits || !opening_fits || !position_fits || date_fit == Fit::Out {
                 continue;
             }
-            let Some(me) = me else {
-                if filter.needs_me() {
+            let me_fits = match me {
+                None if filter.needs_me() => {
                     results.unsure.push(found);
-                } else {
-                    results.found.push(found);
+                    continue;
                 }
-                continue;
+                None => true,
+                Some(me) => {
+                    filter.colour.is_none_or(|c| c == me)
+                        && filter.outcome.is_none_or(|o| outcome(game, me) == Some(o))
+                }
             };
-            if filter.colour.is_none_or(|c| c == me)
-                && filter.outcome.is_none_or(|o| outcome(game, me) == Some(o))
-            {
+            if !me_fits {
+                continue;
+            }
+            if date_fit == Fit::Unsure {
+                results.undated.push(found);
+            } else {
                 results.found.push(found);
             }
         }
@@ -444,6 +458,7 @@ mod tests {
             outcome: Some(Outcome::Loss),
             opening: None,
             position: None,
+            dates: None,
         };
         let results = find(&files, &losses_with_black);
         assert_eq!(listed(&results.found), ["league.pgn 1", "online.pgn 2"]);
@@ -571,6 +586,42 @@ mod tests {
         assert!(Target::after("  ").is_err());
         // Moves without numbers are fine too.
         assert_eq!(Target::after("e4 c5 c3").unwrap().label, "2. c3");
+    }
+
+    #[test]
+    fn narrows_by_date_and_keeps_undated_games_apart() {
+        use crate::dates::{Day, Span};
+        let today = Day {
+            year: 2026,
+            month: 12,
+            day: 7,
+        };
+        let november = Span::parse("November", today).unwrap();
+        let losses_in_november = Filter {
+            outcome: Some(Outcome::Loss),
+            dates: Some(Range {
+                since: Some(november),
+                until: Some(november),
+            }),
+            ..Filter::default()
+        };
+        let files = [PgnFile {
+            me: vec!["miloreed77".to_string()],
+            ..file(
+                "online.pgn",
+                "[Date \"2026.11.02\"][White \"caro_can\"][Black \"miloreed77\"][Result \"1-0\"] *\n\
+                     [Date \"2026.10.31\"][White \"caro_can\"][Black \"miloreed77\"][Result \"1-0\"] *\n\
+                     [Date \"2026.11.20\"][White \"miloreed77\"][Black \"caro_can\"][Result \"1-0\"] *\n\
+                     [Date \"2026.??.??\"][White \"caro_can\"][Black \"miloreed77\"][Result \"1-0\"] *\n\
+                     [Date \"2026.??.??\"][White \"miloreed77\"][Black \"caro_can\"][Result \"1-0\"] *\n\
+                     [Date \"2026.11.30\"][White \"caro_can\"][Black \"stranger\"][Result \"1-0\"] *\n",
+            )
+        }];
+        let results = find(&files, &losses_in_november);
+        assert_eq!(listed(&results.found), ["online.pgn 1"]);
+        // A loss without a full date; the undated win doesn't count.
+        assert_eq!(listed(&results.undated), ["online.pgn 4"]);
+        assert_eq!(listed(&results.unsure), ["online.pgn 6"]);
     }
 
     #[test]

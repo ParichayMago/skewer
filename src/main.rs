@@ -1,5 +1,6 @@
 mod browser;
 mod chess;
+mod dates;
 mod me;
 mod openings;
 mod pgn;
@@ -19,6 +20,7 @@ Usage:
   skewer show <FILE.pgn> [NUMBER] [--ascii]
   skewer find <FOLDER|FILE.pgn>... [--opponent <NAME>] [--opening <NAME>]
               [--position <MOVES>] [--result <RESULT>] [--colour <COLOUR>]
+              [--in <DATE>] [--since <DATE>] [--until <DATE>]
   skewer me <FOLDER> [NAME...] [--forget <NAME>...]
 
 Commands:
@@ -40,6 +42,11 @@ Commands:
                               e.g. \"1. e4 c5 2. c3 Nf6\", by any move order
             --result RESULT   how the game went for you: win, loss or draw
             --colour COLOUR   the colour you played: white or black
+            --in DATE         games played in that year, month or day
+            --since DATE      games played on or after DATE
+            --until DATE      games played on or before DATE
+          DATE is like 2026-09-01, 2026-09, 2026, \"1 September\" or
+          \"November 2026\"; without a year it's the latest one that has begun.
           --result and --colour need your names (see `skewer me`).
   me      Show or add the names you play under in FOLDER, so skewer knows
           which player is you. They're kept in skewer-me.txt in the folder.
@@ -101,6 +108,8 @@ fn show(args: &[String]) -> Result<(), String> {
 fn find(args: &[String]) -> ExitCode {
     let mut filter = Filter::default();
     let mut position = None;
+    let today = dates::today();
+    let (mut used_in, mut used_since_or_until) = (false, false);
     let mut paths = Vec::new();
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -119,6 +128,9 @@ fn find(args: &[String]) -> ExitCode {
             "--result",
             "--colour",
             "--color",
+            "--in",
+            "--since",
+            "--until",
         ]
         .contains(&option)
         {
@@ -131,6 +143,24 @@ fn find(args: &[String]) -> ExitCode {
             "--opponent" => filter.opponent = Some(value),
             "--opening" => filter.opening = Some(value),
             "--position" => position = Some(value),
+            "--in" | "--since" | "--until" => {
+                let span = match dates::Span::parse(value, today) {
+                    Ok(span) => span,
+                    Err(err) => return find_error(&format!("{option}: {err}")),
+                };
+                let range = filter.dates.get_or_insert_default();
+                if option != "--until" {
+                    range.since = Some(span);
+                }
+                if option != "--since" {
+                    range.until = Some(span);
+                }
+                if option == "--in" {
+                    used_in = true;
+                } else {
+                    used_since_or_until = true;
+                }
+            }
             "--result" => match parse_outcome(value) {
                 Some(outcome) => filter.outcome = Some(outcome),
                 None => {
@@ -152,13 +182,21 @@ fn find(args: &[String]) -> ExitCode {
         Err(err) => return find_error(&format!("--position: {err}")),
     };
     filter.position = target.as_ref();
+    if used_in && used_since_or_until {
+        return find_error("use either --in, or --since and --until");
+    }
+    if filter.dates.is_some_and(|r| r.is_empty()) {
+        return find_error("--since is later than --until");
+    }
     if filter.opponent.is_none()
         && filter.opening.is_none()
         && filter.position.is_none()
+        && filter.dates.is_none()
         && !filter.needs_me()
     {
         return find_error(
-            "say what to look for with --opponent, --opening, --position, --result or --colour",
+            "say what to look for with --opponent, --opening, --position, --result, --colour, \
+             --in, --since or --until",
         );
     }
     if paths.is_empty() {
@@ -297,12 +335,13 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
             .unwrap_or_default(),
         reaching
     );
+    let when = filter.dates.map(|r| r.describe()).unwrap_or_default();
     let found = &results.found;
 
     let mut out = String::new();
     if found.is_empty() {
         out.push_str(&format!(
-            "No {many}{colour}{about} ({} searched).\n",
+            "No {many}{colour}{about}{when} ({} searched).\n",
             count(files, "PGN file", "PGN files")
         ));
     } else {
@@ -342,6 +381,7 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
             }
         }
         line.push_str(&reaching);
+        line.push_str(&when);
         let list = |names: &[(&str, usize)]| {
             let width = names
                 .iter()
@@ -369,28 +409,49 @@ fn render_found(results: &Results, filter: &Filter, files: usize) -> String {
     }
 
     if !results.unsure.is_empty() {
-        const SHOWN: usize = 5;
         out.push_str(&format!(
-            "\nLeft out {}{about} where skewer can't tell which player is you:\n",
+            "\nLeft out {}{about}{when} where skewer can't tell which player is you:\n",
             count(results.unsure.len(), "game", "games")
         ));
-        for f in results.unsure.iter().take(SHOWN) {
-            let player = |side| table::known(f.game.tag(side)).unwrap_or("?");
-            out.push_str(&format!(
-                "  {} #{}  {} - {}\n",
-                f.path.display(),
-                f.number,
-                player("White"),
-                player("Black")
-            ));
-        }
-        if results.unsure.len() > SHOWN {
-            out.push_str(&format!("  and {} more\n", results.unsure.len() - SHOWN));
-        }
+        out.push_str(&left_out(&results.unsure, false));
         let folder = me::folder_of(results.unsure[0].path).display().to_string();
         out.push_str(&format!(
             "If one of these names is you, add it with `skewer me {folder} \"NAME\"`.\n"
         ));
+    }
+    if !results.undated.is_empty() {
+        out.push_str(&format!(
+            "\nLeft out {}{colour}{about} with no date, or not enough of one to tell:\n",
+            count(results.undated.len(), one, many)
+        ));
+        out.push_str(&left_out(&results.undated, true));
+    }
+    out
+}
+
+/// A few lines naming games that were left out, and how many more there are.
+fn left_out(games: &[search::Found], with_date: bool) -> String {
+    const SHOWN: usize = 5;
+    let mut out = String::new();
+    for f in games.iter().take(SHOWN) {
+        let tag = |name| table::known(f.game.tag(name)).unwrap_or("?");
+        out.push_str(&format!(
+            "  {} #{}  {} - {}",
+            f.path.display(),
+            f.number,
+            tag("White"),
+            tag("Black")
+        ));
+        if with_date {
+            out.push_str(&format!(
+                "  (Date \"{}\")",
+                f.game.tag("Date").unwrap_or("")
+            ));
+        }
+        out.push('\n');
+    }
+    if games.len() > SHOWN {
+        out.push_str(&format!("  and {} more\n", games.len() - SHOWN));
     }
     out
 }
@@ -660,6 +721,7 @@ Date        White             Black             Result   Moves  Event        Fil
             outcome: Some(Outcome::Loss),
             opening: None,
             position: None,
+            dates: None,
         };
         assert_eq!(
             render_found(&search::find(&files, &filter), &filter, files.len()),
@@ -763,6 +825,44 @@ Date        White       Black       Result  Moves  Event  File              #  R
 2026.10.02  miloreed77  knightfall  0-1         6  Blitz  games/online.pgn  2  6... d6
 
 2 games with White reaching the position after 6... d6
+"
+        );
+    }
+
+    #[test]
+    fn my_losses_in_a_month() {
+        let today = dates::Day {
+            year: 2026,
+            month: 12,
+            day: 7,
+        };
+        let november = dates::Span::parse("November", today).unwrap();
+        let files = [pgn_file(
+            "games/online.pgn",
+            &["miloreed77"],
+            "[Event \"Blitz\"][Date \"2026.10.30\"][White \"caro_can\"][Black \"miloreed77\"][Result \"1-0\"] 1. e4 1-0\n\
+             [Event \"Blitz\"][Date \"2026.11.02\"][White \"caro_can\"][Black \"miloreed77\"][Result \"1-0\"] 1. e4 1-0\n\
+             [Event \"Blitz\"][Date \"2026.11.03\"][White \"caro_can\"][Black \"miloreed77\"][Result \"0-1\"] 1. e4 0-1\n\
+             [Event \"Blitz\"][White \"knightfall\"][Black \"miloreed77\"][Result \"1-0\"] 1. e4 1-0\n",
+        )];
+        let filter = Filter {
+            outcome: Some(Outcome::Loss),
+            dates: Some(dates::Range {
+                since: Some(november),
+                until: Some(november),
+            }),
+            ..Filter::default()
+        };
+        assert_eq!(
+            render_found(&search::find(&files, &filter), &filter, files.len()),
+            "\
+Date        White     Black       Result  Moves  Event  File              #
+2026.11.02  caro_can  miloreed77  1-0         1  Blitz  games/online.pgn  2
+
+1 loss in November 2026
+
+Left out 1 loss with no date, or not enough of one to tell:
+  games/online.pgn #4  knightfall - miloreed77  (Date \"\")
 "
         );
     }

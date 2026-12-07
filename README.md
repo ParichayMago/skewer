@@ -57,6 +57,8 @@ if your terminal font shows the chess symbols badly.
 ./target/release/skewer find games/ --opponent caro_can --result loss --colour black
 ./target/release/skewer find games/ --opening dragon --colour black
 ./target/release/skewer find games/ --position "1. e4 c5 2. c3 Nf6 3. e5 Nd5 4. d4 cxd4 5. Nf3 Nc6 6. cxd4 d6"
+./target/release/skewer find games/ --result loss --in November
+./target/release/skewer find games/ --since "1 September"
 ```
 
 `find` searches every `.pgn` file in a folder at once (you can also give
@@ -69,6 +71,8 @@ the file each game is in and its number there, so
 | `--opponent NAME` | games against that player |
 | `--opening NAME` | games in an opening with every word of NAME in its name |
 | `--position MOVES` | games that reach the position after MOVES, by any move order |
+| `--in DATE` | games played in that year, month or day |
+| `--since DATE`, `--until DATE` | games played on or after / on or before DATE |
 | `--result win\|loss\|draw` | how the game went for you |
 | `--colour white\|black` | the colour you played (`--color` works too) |
 
@@ -105,6 +109,20 @@ same castling rights. Games that got there by another move order count, and
 games that went on past it count too. The list gets a "Reached at" column with
 the move after which each game got there. If one of the moves can't be
 played, skewer says which.
+
+### Dates
+
+Dates can be written `2026-09-01` (or with `.` or `/`), `2026-09`, `2026`,
+`"1 September"`, `"Sep 1 2026"`, `November` or `"November 2026"`. Without a
+year, skewer takes the most recent one that has already begun, so in December
+2026 `November` means November 2026 and `"25 December"` means last Christmas.
+`--since` and `--until` include the day, month or year given: `--until
+November` runs to the end of November. Use `--in`, or `--since` and `--until`,
+not both.
+
+A game is dated by its `Date` tag (or `UTCDate`). A game with no date, or one
+like `2026.??.??` that doesn't say enough to tell whether it's in the range,
+is left out and named under the list, so you can see what was missed.
 
 ### Telling skewer who you are
 
