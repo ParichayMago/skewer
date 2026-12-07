@@ -66,7 +66,7 @@ fn show(args: &[String]) -> Result<(), String> {
         _ => return Err(format!("expected a file and a game number\n\n{USAGE}")),
     };
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-    let games = pgn::parse_games(&String::from_utf8_lossy(&bytes));
+    let games = pgn::parse_games(&pgn::decode(&bytes));
     let game = match (number, games.len()) {
         (_, 0) => return Err(format!("{path}: no games found")),
         (None, 1) => &games[0],
@@ -113,7 +113,7 @@ fn find(args: &[String]) -> ExitCode {
     for path in files {
         match std::fs::read(&path) {
             Ok(bytes) => {
-                let games = pgn::parse_games(&String::from_utf8_lossy(&bytes));
+                let games = pgn::parse_games(&pgn::decode(&bytes));
                 read.push((path, games));
             }
             Err(err) => {
@@ -191,7 +191,7 @@ fn list(paths: &[String]) -> ExitCode {
                 continue;
             }
         };
-        let games = pgn::parse_games(&String::from_utf8_lossy(&bytes));
+        let games = pgn::parse_games(&pgn::decode(&bytes));
         if paths.len() > 1 {
             if n > 0 {
                 println!();

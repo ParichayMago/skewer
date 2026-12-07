@@ -10,6 +10,10 @@ cargo build --release
 `list` takes one or more PGN files and prints each game's date, players,
 result, move count and event. Try it on [examples/sample.pgn](examples/sample.pgn).
 
+PGN files can be saved as UTF-8 or, as some programs still do, in the older
+Latin-1 / Windows-1252 encoding; skewer reads both, so names like
+`Müller, Jürgen` come out right either way.
+
 ```
 ./target/release/skewer show games-2026-11.pgn
 ```

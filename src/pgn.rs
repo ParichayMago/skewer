@@ -111,6 +111,33 @@ fn is_delimiter(c: u8) -> bool {
     c.is_ascii_whitespace() || b"{}()[];$".contains(&c)
 }
 
+/// Turns the bytes of a PGN file into text. Most programs write UTF-8, but
+/// the PGN standard asks for ISO 8859-1 and some programs (often on Windows)
+/// still write that or Windows-1252, where `ü` is the single byte 0xFC. Bytes
+/// that aren't valid UTF-8 are read as Windows-1252, a superset of ISO 8859-1
+/// for printable characters, so both kinds of file, and files put together
+/// from both, read properly.
+pub fn decode(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(bytes.len());
+    for chunk in bytes.utf8_chunks() {
+        text.push_str(chunk.valid());
+        text.extend(chunk.invalid().iter().map(|&b| windows_1252(b)));
+    }
+    text
+}
+
+fn windows_1252(b: u8) -> char {
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
+        '\u{8f}', '\u{90}', '\u{2018}', '\u{2019}', '“', '”', '•', '–', '—', '˜', '™', 'š', '›',
+        'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    match b {
+        0x80..=0x9f => HIGH[usize::from(b - 0x80)],
+        _ => char::from(b),
+    }
+}
+
 /// Parses every game in `input`. Malformed input never fails: the reader
 /// recovers as best it can and keeps going.
 pub fn parse_games(input: &str) -> Vec<Game> {
@@ -349,6 +376,25 @@ fn read_tag(input: &str, mut i: usize) -> (Option<(String, String)>, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_utf8_and_latin1_files() {
+        let utf8 = "[White \"Müller, Jürgen\"] {Grünfeld – Exchange} *";
+        assert_eq!(decode(utf8.as_bytes()), utf8);
+        assert_eq!(
+            decode(b"[White \"M\xfcller, J\xfcrgen\"] {Gr\xfcnfeld \x96 Exchange} *"),
+            utf8
+        );
+        // One file made by joining a UTF-8 export and a Latin-1 one.
+        assert_eq!(
+            decode(b"[Black \"Gonz\xc3\xa1lez\"]\n[Black \"Gonz\xe1lez\"]\n"),
+            "[Black \"González\"]\n[Black \"González\"]\n"
+        );
+        assert_eq!(
+            decode(b"\xef\xbb\xbf[Event \"\xa9 club\"]"),
+            "\u{feff}[Event \"© club\"]"
+        );
+    }
 
     // Lookups for tests; the viewer reads `comments` and `variations` directly.
     impl Game {
