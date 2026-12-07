@@ -1,41 +1,75 @@
-//! The table of games shown by `skewer list` and the game browser.
+//! The tables of games shown by `skewer list`, `skewer find` and the game
+//! browser.
 
 use crate::pgn::Game;
+use crate::search::Found;
 
 pub struct Table {
     /// Column headings, aligned with the rows.
     pub header: String,
-    /// One line per game, in file order.
+    /// One line per game, in the order given.
     pub rows: Vec<String>,
 }
 
 pub fn game_table(games: &[Game]) -> Table {
-    let header = ["#", "Date", "White", "Black", "Result", "Moves", "Event"];
-    let rows: Vec<[String; 7]> = games
+    let rows: Vec<Vec<String>> = games
         .iter()
         .enumerate()
         .map(|(i, g)| {
-            let field = |name| known(g.tag(name)).unwrap_or("?").to_string();
-            [
-                (i + 1).to_string(),
-                field("Date"),
-                field("White"),
-                field("Black"),
-                known(g.result()).unwrap_or("*").to_string(),
-                g.full_moves().to_string(),
-                field("Event"),
-            ]
+            let mut row = vec![(i + 1).to_string()];
+            row.extend(game_cells(g));
+            row
         })
         .collect();
+    align(
+        &["#", "Date", "White", "Black", "Result", "Moves", "Event"],
+        &[true, false, false, false, false, true, false],
+        &rows,
+    )
+}
 
-    let mut widths = header.map(|h| h.chars().count());
-    for row in &rows {
+/// Games gathered from several files. Each row ends with the file and the
+/// game's number in it, as `skewer show` takes them.
+pub fn found_table(found: &[Found]) -> Table {
+    let rows: Vec<Vec<String>> = found
+        .iter()
+        .map(|f| {
+            let mut row = game_cells(f.game).to_vec();
+            row.push(f.path.display().to_string());
+            row.push(f.number.to_string());
+            row
+        })
+        .collect();
+    align(
+        &[
+            "Date", "White", "Black", "Result", "Moves", "Event", "File", "#",
+        ],
+        &[false, false, false, false, true, false, false, true],
+        &rows,
+    )
+}
+
+fn game_cells(g: &Game) -> [String; 6] {
+    let field = |name| known(g.tag(name)).unwrap_or("?").to_string();
+    [
+        field("Date"),
+        field("White"),
+        field("Black"),
+        known(g.result()).unwrap_or("*").to_string(),
+        g.full_moves().to_string(),
+        field("Event"),
+    ]
+}
+
+/// Pads the cells into columns; `right` marks the columns to right-align
+/// (numbers read best that way).
+fn align(header: &[&str], right: &[bool], rows: &[Vec<String>]) -> Table {
+    let mut widths: Vec<usize> = header.iter().map(|h| h.chars().count()).collect();
+    for row in rows {
         for (w, cell) in widths.iter_mut().zip(row) {
             *w = (*w).max(cell.chars().count());
         }
     }
-    // Numbers read best right-aligned; everything else left-aligned.
-    let right = [true, false, false, false, false, true, false];
     let line = |cells: &[&str]| {
         let mut out = String::new();
         for (col, cell) in cells.iter().enumerate() {
@@ -57,17 +91,17 @@ pub fn game_table(games: &[Game]) -> Table {
     };
 
     Table {
-        header: line(&header),
+        header: line(header),
         rows: rows
             .iter()
-            .map(|row| line(&row.each_ref().map(String::as_str)))
+            .map(|row| line(&row.iter().map(String::as_str).collect::<Vec<_>>()))
             .collect(),
     }
 }
 
 /// Treats empty values and PGN's all-question-mark placeholders (`?`,
 /// `????.??.??`) as unknown.
-fn known(value: Option<&str>) -> Option<&str> {
+pub fn known(value: Option<&str>) -> Option<&str> {
     value
         .map(str::trim)
         .filter(|v| v.chars().any(|c| c != '?' && c != '.'))

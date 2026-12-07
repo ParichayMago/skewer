@@ -43,6 +43,23 @@ the side line through on the board, and Esc to come back. Moves with a
 comment or a side line are marked `*` in the move list. Clock and engine data that sites store in comments (`[%clk ...]`,
 `[%eval ...]`) is left out.
 
+## Finding games
+
+```
+./target/release/skewer find games/ --opponent hargreaves
+```
+
+`find` searches every `.pgn` file in a folder at once (you can also give
+files, or several folders). `--opponent` lists every game against that
+player, oldest first, with the file each game is in and its number there, so
+`skewer show games/league.pgn 3` opens it. The name is matched on whole
+words, ignoring case and order: `hargreaves` and `paul hargreaves` both find
+`Hargreaves, Paul`, but `knight` doesn't find `knightowl99`. If the name
+fits more than one player, they're named under the list with their number
+of games. Games played on the same day are put in order by their start time
+when the file has one (`UTCTime` or `StartTime`), and games without a date
+come last.
+
 Add `--ascii` to draw pieces as letters (white upper case, black lower case)
 if your terminal font shows the chess symbols badly.
 
