@@ -10,6 +10,22 @@ cargo build --release
 `list` takes one or more PGN files and prints each game's date, players,
 result, move count and event. Try it on [examples/sample.pgn](examples/sample.pgn).
 
+```
+./target/release/skewer show games-2026-11.pgn 3
+```
+
+`show` opens game 3 from that list on a board. Keys:
+
+| Key | |
+|---|---|
+| → / ← | next / previous move |
+| ↑ / ↓ (or Home / End) | start / end of the game |
+| f | flip the board |
+| q, Esc | quit |
+
+Add `--ascii` to draw pieces as letters (white upper case, black lower case)
+if your terminal font shows the chess symbols badly.
+
 ## Tests
 
 ```

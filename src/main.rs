@@ -1,28 +1,75 @@
+mod chess;
 mod pgn;
+mod viewer;
 
 use std::process::ExitCode;
 
 use pgn::Game;
 
 const USAGE: &str = "\
-Usage: skewer list <FILE.pgn>...
+Usage:
+  skewer list <FILE.pgn>...
+  skewer show <FILE.pgn> [NUMBER] [--ascii]
 
 Commands:
-  list    List the games in one or more PGN files";
+  list    List the games in one or more PGN files
+  show    Step through one game on a board; NUMBER is its # in `skewer list`
+          (not needed if the file has one game). --ascii draws pieces as letters.";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("list") if args.len() > 1 => list(&args[1..]),
+        Some("show") if args.len() > 1 => match show(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("skewer: {err}");
+                ExitCode::FAILURE
+            }
+        },
         Some("-h" | "--help" | "help") => {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
-        _ => {
-            eprintln!("{USAGE}");
-            ExitCode::from(2)
-        }
+        _ => usage_error(),
     }
+}
+
+fn usage_error() -> ExitCode {
+    eprintln!("{USAGE}");
+    ExitCode::from(2)
+}
+
+fn show(args: &[String]) -> Result<(), String> {
+    let ascii = args.iter().any(|a| a == "--ascii");
+    let positional: Vec<&String> = args.iter().filter(|a| *a != "--ascii").collect();
+    let (path, number) = match positional.as_slice() {
+        [path] => (path, None),
+        [path, n] => {
+            let n: usize = n.parse().ok().filter(|&n| n > 0).ok_or(format!(
+                "'{n}' isn't a game number; use the # from `skewer list`"
+            ))?;
+            (path, Some(n))
+        }
+        _ => return Err(format!("expected a file and a game number\n\n{USAGE}")),
+    };
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let games = pgn::parse_games(&String::from_utf8_lossy(&bytes));
+    let game = match (number, games.len()) {
+        (_, 0) => return Err(format!("{path}: no games found")),
+        (None, 1) => &games[0],
+        (None, count) => {
+            return Err(format!(
+                "{path} has {count} games; pick one with `skewer show {path} <NUMBER>` \
+                 (see `skewer list {path}`)"
+            ));
+        }
+        (Some(n), count) => games.get(n - 1).ok_or(format!(
+            "{path} has {count} game{}, so there's no game {n}",
+            if count == 1 { "" } else { "s" }
+        ))?,
+    };
+    viewer::run(game, ascii)
 }
 
 fn list(paths: &[String]) -> ExitCode {

@@ -5,3 +5,4 @@ edition = "2024"
 description = "Study your own chess games from the terminal"
 
 [dependencies]
+crossterm = "0.29"
