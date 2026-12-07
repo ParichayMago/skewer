@@ -11,17 +11,23 @@ cargo build --release
 result, move count and event. Try it on [examples/sample.pgn](examples/sample.pgn).
 
 ```
-./target/release/skewer show games-2026-11.pgn 3
+./target/release/skewer show games-2026-11.pgn
 ```
 
-`show` opens game 3 from that list on a board. Keys:
+`show` opens the list of games in the file. Move through it with ↑/↓ (and
+PageUp/PageDown, Home/End), press Enter to open a game, and press `q` in the
+game to come back to the list. `q` on the list quits; Ctrl-C quits from
+anywhere. To open one game straight away, give its number from `skewer list`:
+`skewer show games-2026-11.pgn 3`.
+
+Keys while looking at a game:
 
 | Key | |
 |---|---|
 | → / ← | next / previous move |
 | ↑ / ↓ (or Home / End) | start / end of the game |
 | f | flip the board |
-| q, Esc | quit |
+| q, Esc | back to the list (or quit, if opened by number) |
 
 Comments in the PGN (`{like this}` after a move) are shown under the board
 when you reach that move, and moves with a comment are marked `*` in the move

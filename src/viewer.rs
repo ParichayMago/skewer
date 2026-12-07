@@ -76,12 +76,15 @@ pub enum Action {
     Start,
     End,
     Flip,
+    /// Close this game.
     Quit,
+    /// Leave the program, from wherever it is.
+    Exit,
 }
 
-fn action_for(key: KeyEvent) -> Option<Action> {
+pub fn action_for(key: KeyEvent) -> Option<Action> {
     if key.modifiers.contains(KeyModifiers::CONTROL) {
-        return matches!(key.code, KeyCode::Char('c')).then_some(Action::Quit);
+        return matches!(key.code, KeyCode::Char('c')).then_some(Action::Exit);
     }
     Some(match key.code {
         KeyCode::Right | KeyCode::Char('l' | ' ') => Action::Next,
@@ -109,18 +112,18 @@ pub struct Span {
     pub style: Style,
 }
 
-fn span(text: impl Into<String>, style: Style) -> Span {
+pub fn span(text: impl Into<String>, style: Style) -> Span {
     Span {
         text: text.into(),
         style,
     }
 }
 
-fn plain(text: impl Into<String>) -> Span {
+pub fn plain(text: impl Into<String>) -> Span {
     span(text, Style::default())
 }
 
-type Line = Vec<Span>;
+pub type Line = Vec<Span>;
 
 const LIGHT: TermColor = TermColor::Rgb {
     r: 240,
@@ -144,14 +147,14 @@ const DARK_LAST: TermColor = TermColor::Rgb {
 };
 const INK: TermColor = TermColor::Rgb { r: 0, g: 0, b: 0 };
 
-const DIM: Style = Style {
+pub const DIM: Style = Style {
     fg: None,
     bg: None,
     bold: false,
     dim: true,
     reverse: false,
 };
-const BOLD: Style = Style {
+pub const BOLD: Style = Style {
     fg: None,
     bg: None,
     bold: true,
@@ -174,6 +177,8 @@ pub struct Viewer<'a> {
     ply: usize,
     flipped: bool,
     ascii: bool,
+    /// What `q` does, for the help line.
+    quit_label: &'static str,
 }
 
 impl<'a> Viewer<'a> {
@@ -184,7 +189,14 @@ impl<'a> Viewer<'a> {
             ply: 0,
             flipped: false,
             ascii,
+            quit_label: "quit",
         }
+    }
+
+    /// For a game opened from the browser, where `q` goes back to the list.
+    pub fn opened_from_list(mut self) -> Self {
+        self.quit_label = "back to list";
+        self
     }
 
     /// Applies an action; returns false when the viewer should close.
@@ -195,7 +207,7 @@ impl<'a> Viewer<'a> {
             Action::Start => self.ply = 0,
             Action::End => self.ply = self.replay.last_ply(),
             Action::Flip => self.flipped = !self.flipped,
-            Action::Quit => return false,
+            Action::Quit | Action::Exit => return false,
         }
         true
     }
@@ -222,7 +234,10 @@ impl<'a> Viewer<'a> {
             )]);
         }
         below.push(vec![span(
-            "←/→ move   ↑/↓ start/end   f flip board   q quit",
+            format!(
+                "←/→ move   ↑/↓ start/end   f flip board   q {}",
+                self.quit_label
+            ),
             DIM,
         )]);
 
@@ -438,10 +453,10 @@ fn piece_char(color: Color, role: Role, ascii: bool) -> char {
 }
 
 /// Restores the terminal when dropped, including on error and panic.
-struct TerminalGuard;
+pub struct TerminalGuard;
 
 impl TerminalGuard {
-    fn enter() -> io::Result<TerminalGuard> {
+    pub fn enter() -> io::Result<TerminalGuard> {
         terminal::enable_raw_mode()?;
         let guard = TerminalGuard;
         execute!(io::stdout(), terminal::EnterAlternateScreen, cursor::Hide)?;
@@ -465,36 +480,54 @@ impl Drop for TerminalGuard {
     }
 }
 
-pub fn run(game: &Game, ascii: bool) -> Result<(), String> {
-    if !io::stdout().is_terminal() || !io::stdin().is_terminal() {
-        return Err("showing a game needs an interactive terminal".into());
+pub fn check_terminal() -> Result<(), String> {
+    if io::stdout().is_terminal() && io::stdin().is_terminal() {
+        Ok(())
+    } else {
+        Err("this needs an interactive terminal".into())
     }
+}
+
+pub fn io_err(e: io::Error) -> String {
+    format!("terminal error: {e}")
+}
+
+/// Waits for the next key press, ignoring other terminal events. Returns
+/// `None` after a resize, so the caller redraws.
+pub fn next_key() -> io::Result<Option<KeyEvent>> {
+    Ok(match event::read()? {
+        Event::Key(key) if key.kind != KeyEventKind::Release => Some(key),
+        _ => None,
+    })
+}
+
+pub fn run(game: &Game, ascii: bool) -> Result<(), String> {
+    check_terminal()?;
     let replay = Replay::new(game)?;
     let mut viewer = Viewer::new(game, replay, ascii);
-    let io_err = |e: io::Error| format!("terminal error: {e}");
 
     let _guard = TerminalGuard::enter().map_err(io_err)?;
     loop {
-        draw(&viewer).map_err(io_err)?;
-        match event::read().map_err(io_err)? {
-            Event::Key(key) if key.kind != KeyEventKind::Release => {
-                if let Some(action) = action_for(key)
-                    && !viewer.handle(action)
-                {
-                    return Ok(());
-                }
-            }
-            _ => {}
+        let (width, height) = terminal_size().map_err(io_err)?;
+        draw(&viewer.frame(width, height)).map_err(io_err)?;
+        if let Some(action) = next_key().map_err(io_err)?.and_then(action_for)
+            && !viewer.handle(action)
+        {
+            return Ok(());
         }
     }
 }
 
-fn draw(viewer: &Viewer) -> io::Result<()> {
+pub fn terminal_size() -> io::Result<(usize, usize)> {
     let (width, height) = terminal::size()?;
-    let (width, height) = (width as usize, height as usize);
+    Ok((width as usize, height as usize))
+}
+
+pub fn draw(frame: &[Line]) -> io::Result<()> {
+    let (width, height) = terminal_size()?;
     let mut out = io::stdout().lock();
     queue!(out, terminal::Clear(terminal::ClearType::All))?;
-    for (row, line) in viewer.frame(width, height).iter().take(height).enumerate() {
+    for (row, line) in frame.iter().take(height).enumerate() {
         queue!(out, cursor::MoveTo(0, row as u16))?;
         let mut room = width;
         for s in line {
@@ -595,7 +628,7 @@ mod tests {
         assert_eq!(action_for(key(KeyCode::Char('q'))), Some(Action::Quit));
         assert_eq!(
             action_for(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
-            Some(Action::Quit)
+            Some(Action::Exit)
         );
         assert_eq!(action_for(key(KeyCode::Char('x'))), None);
     }
