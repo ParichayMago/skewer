@@ -1,0 +1,35 @@
+[Event "County League Div 2"]
+[Site "Riverside Chess Club"]
+[Date "2026.11.04"]
+[Round "5"]
+[White "Dee"]
+[Black "Hargreaves, Paul"]
+[Result "1/2-1/2"]
+[ECO "D02"]
+
+1. d4 d5 2. Nf3 Nf6 3. Bf4 c5 4. e3 Nc6 5. c3 Qb6 6. Qb3 c4 7. Qc2 Bf5
+8. Qc1 e6 9. Nbd2 Be7 10. Be2 O-O 11. O-O h6 12. Ne5 Nxe5 13. Bxe5 Nd7
+14. Bg3 Bd3 15. Bxd3 cxd3 16. e4 1/2-1/2
+
+[Event "Rated Rapid game"]
+[Site "https://lichess.org/abcd1234"]
+[Date "2026.11.12"]
+[White "dee_plays"]
+[Black "knightowl99"]
+[Result "0-1"]
+[WhiteElo "1612"]
+[BlackElo "1655"]
+[TimeControl "600+0"]
+[Termination "Normal"]
+
+1. e4 { [%clk 0:10:00] } 1... c5 { [%clk 0:10:00] } 2. Nf3 { [%clk 0:09:56] } 2... d6 { [%clk 0:09:58] } 3. d4?! { [%clk 0:09:50] } (3. Bb5+ Bd7 4. Bxd7+) 3... cxd4 4. Nxd4 Nf6 5. Nc3 a6 6. Bg5 e6 7. f4 Qb6 8. Qd2 Qxb2 9. Rb1 Qa3 10. e5?? $4 dxe5 0-1
+
+[Event "Live Chess"]
+[Site "Chess.com"]
+[Date "2026.11.20"]
+[White "knightfall"]
+[Black "dee_plays"]
+[Result "1-0"]
+[TimeControl "900+10"]
+
+1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0
