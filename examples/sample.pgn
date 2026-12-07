@@ -46,3 +46,16 @@
 {the known mistake} 4... Bb4+ 5. Bd2 dxe3 6. Bxb4 exf2+ 7. Ke2 fxg1=N+
 {he had not seen this one} 8. Ke1 (8. Rxg1 Bg4+ {wins the queen}) 8... Qh4+
 9. Kd2 Nc6 10. Bc3 Bg4 0-1
+
+[Event "County League Div 2"]
+[Site "Riverside Chess Club"]
+[Date "2026.11.27"]
+[Round "7"]
+[White "Patel, Ravi"]
+[Black "Dee"]
+[Result "1/2-1/2"]
+
+1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Nge2 d5 6. a3 Be7
+(6... Bxc3+ 7. Nxc3 {and I have the two bishops for nothing} (7. bxc3 {was
+better, keeping the knight}) 7... c5) 7. cxd5 exd5 8. g3 c6 9. Bg2 Na6
+10. O-O Nc7 1/2-1/2

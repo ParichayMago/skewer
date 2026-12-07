@@ -1,6 +1,6 @@
-//! A lenient PGN reader: it splits a file into games, collecting the tag pairs
-//! and the main-line moves (in SAN, as written) of each one. Comments,
-//! variations, NAGs and move numbers are skipped. Moves are not checked for
+//! A lenient PGN reader: it splits a file into games, collecting the tag
+//! pairs, the main-line moves (in SAN, as written), comments and side lines of
+//! each one. NAGs and move numbers are skipped. Moves are not checked for
 //! legality.
 
 use std::collections::BTreeMap;
@@ -16,6 +16,21 @@ pub struct Game {
     /// appear: key 0 comes before the first move, key 1 follows the first move,
     /// and so on. Several comments in one place are joined with a space.
     pub comments: BTreeMap<usize, String>,
+    /// Side lines keyed by the main-line move they are alternatives to: key 1
+    /// holds alternatives to the first move, and so on.
+    pub variations: BTreeMap<usize, Vec<Variation>>,
+}
+
+/// A side line, as written in the PGN between `(` and `)`.
+pub type Variation = Vec<Node>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Node {
+    /// A move in SAN, with any `!`/`?` annotations removed.
+    Move(String),
+    Comment(String),
+    /// A side line inside this one, an alternative to the move before it.
+    Variation(Variation),
 }
 
 impl Game {
@@ -36,6 +51,33 @@ impl Game {
                 existing.push_str(&text);
             })
             .or_insert(text);
+    }
+
+    /// The side lines offered instead of main-line move `ply` (1 = the first move).
+    pub fn variations_at(&self, ply: usize) -> &[Variation] {
+        self.variations.get(&ply).map_or(&[], Vec::as_slice)
+    }
+
+    /// Closes a side line; it belongs to the enclosing one, or to the game if
+    /// it's at the top level.
+    fn close_variation(&mut self, open: &mut Vec<Variation>) {
+        let Some(done) = open.pop() else {
+            return;
+        };
+        match open.last_mut() {
+            Some(parent) => parent.push(Node::Variation(done)),
+            None => self
+                .variations
+                .entry(self.moves.len())
+                .or_default()
+                .push(done),
+        }
+    }
+
+    fn close_all_variations(&mut self, open: &mut Vec<Variation>) {
+        while !open.is_empty() {
+            self.close_variation(open);
+        }
     }
 
     pub fn tag(&self, name: &str) -> Option<&str> {
@@ -87,7 +129,8 @@ pub fn parse_games(input: &str) -> Vec<Game> {
     // Whether the current game has any movetext yet; a tag pair after
     // movetext means a new game started without the previous one being closed.
     let mut in_movetext = false;
-    let mut depth = 0usize;
+    // Side lines that have been opened and not yet closed, innermost last.
+    let mut open: Vec<Variation> = Vec::new();
     let mut line_start = true;
     let mut i = 0;
 
@@ -102,9 +145,9 @@ pub fn parse_games(input: &str) -> Vec<Game> {
             _ if c.is_ascii_whitespace() => i += 1,
             b'[' => {
                 if in_movetext {
+                    game.close_all_variations(&mut open);
                     games.push(std::mem::take(&mut game));
                     in_movetext = false;
-                    depth = 0;
                 }
                 let (tag, next) = read_tag(input, i + 1);
                 game.tags.extend(tag);
@@ -115,25 +158,21 @@ pub fn parse_games(input: &str) -> Vec<Game> {
                     .iter()
                     .position(|&c| c == b'}')
                     .map_or(b.len(), |p| i + p);
-                if depth == 0 {
-                    game.add_comment(&input[i + 1..end]);
-                }
+                add_comment(&mut game, &mut open, &input[i + 1..end]);
                 i = (end + 1).min(b.len());
             }
             b';' => {
                 let end = skip_line(b, i);
-                if depth == 0 {
-                    game.add_comment(&input[i + 1..end]);
-                }
+                add_comment(&mut game, &mut open, &input[i + 1..end]);
                 i = end;
             }
             b'(' => {
-                depth += 1;
+                open.push(Vec::new());
                 in_movetext = true;
                 i += 1;
             }
             b')' => {
-                depth = depth.saturating_sub(1);
+                game.close_variation(&mut open);
                 i += 1;
             }
             b'$' => {
@@ -150,7 +189,7 @@ pub fn parse_games(input: &str) -> Vec<Game> {
                 }
                 let token = &input[start..i];
                 if RESULTS.contains(&token) {
-                    if depth == 0 {
+                    if open.is_empty() {
                         game.termination = Some(token.to_string());
                         games.push(std::mem::take(&mut game));
                         in_movetext = false;
@@ -158,19 +197,34 @@ pub fn parse_games(input: &str) -> Vec<Game> {
                     continue;
                 }
                 in_movetext = true;
-                if depth == 0
-                    && let Some(san) = move_from_token(token)
-                {
-                    game.moves.push(san.to_string());
+                if let Some(san) = move_from_token(token) {
+                    match open.last_mut() {
+                        Some(variation) => variation.push(Node::Move(san.to_string())),
+                        None => game.moves.push(san.to_string()),
+                    }
                 }
             }
         }
     }
 
     if in_movetext || !game.tags.is_empty() {
+        game.close_all_variations(&mut open);
         games.push(game);
     }
     games
+}
+
+/// Adds a comment to the innermost open side line, or to the main line.
+fn add_comment(game: &mut Game, open: &mut [Variation], raw: &str) {
+    match open.last_mut() {
+        Some(variation) => {
+            let text = clean_comment(raw);
+            if !text.is_empty() {
+                variation.push(Node::Comment(text));
+            }
+        }
+        None => game.add_comment(raw),
+    }
 }
 
 /// Removes embedded commands such as `[%clk 0:09:57]` or `[%eval 0.3]`, which
@@ -392,6 +446,58 @@ mod tests {
         assert_eq!(g.comment(1), None);
         assert_eq!(g.comment(2), None);
         assert_eq!(g.comment(3), Some("Book move."));
+    }
+
+    fn mv(san: &str) -> Node {
+        Node::Move(san.to_string())
+    }
+
+    #[test]
+    fn side_lines_are_kept_with_the_move_they_replace() {
+        let pgn = "1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 Be7 \
+            (6... Bxc3+ 7. Nxc3 {and I have the two bishops for nothing}) 7. cxd5 *";
+        let g = &parse_games(pgn)[0];
+        assert_eq!(g.moves.len(), 13);
+        assert_eq!(g.moves[11], "Be7");
+        assert_eq!(
+            g.variations_at(12),
+            [vec![
+                mv("Bxc3+"),
+                mv("Nxc3"),
+                Node::Comment("and I have the two bishops for nothing".into()),
+            ]]
+        );
+        assert_eq!(g.variations.len(), 1);
+        assert_eq!(g.comments.len(), 0);
+    }
+
+    #[test]
+    fn nested_and_repeated_side_lines() {
+        let pgn = "1. e4 e5 (1... c5 2. Nf3 (2. c3 {Alapin}) 2... d6) (1... e6) 2. Nf3 *";
+        let g = &parse_games(pgn)[0];
+        assert_eq!(g.moves, ["e4", "e5", "Nf3"]);
+        assert_eq!(
+            g.variations_at(2),
+            [
+                vec![
+                    mv("c5"),
+                    mv("Nf3"),
+                    Node::Variation(vec![mv("c3"), Node::Comment("Alapin".into())]),
+                    mv("d6"),
+                ],
+                vec![mv("e6")],
+            ]
+        );
+        assert!(g.variations_at(1).is_empty());
+    }
+
+    #[test]
+    fn unclosed_side_line_is_kept_and_does_not_swallow_the_next_game() {
+        let games = parse_games("[White \"A\"]\n1. e4 (1. d4 d5\n\n[White \"B\"]\n1. c4 *");
+        assert_eq!(games.len(), 2);
+        assert_eq!(games[0].variations_at(1), [vec![mv("d4"), mv("d5")]]);
+        assert_eq!(games[1].tag("White"), Some("B"));
+        assert_eq!(games[1].moves, ["c4"]);
     }
 
     #[test]

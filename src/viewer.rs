@@ -9,7 +9,7 @@ use crossterm::style::{
 use crossterm::{cursor, execute, queue, terminal};
 
 use crate::chess::{Color, Move, Position, Role};
-use crate::pgn::Game;
+use crate::pgn::{Game, Node, Variation};
 
 /// Every position of a game, from the start to the last move that could be played.
 pub struct Replay {
@@ -168,7 +168,7 @@ const BOARD_ROWS: usize = 9;
 const LIST_GAP: usize = 4;
 const MOVE_COLUMN: usize = 9;
 const NOTE_WIDTH: usize = 72;
-/// Shown in the move list after moves that have a note.
+/// Shown in the move list after moves that have a note or a side line.
 const NOTE_MARK: &str = "*";
 
 pub struct Viewer<'a> {
@@ -214,14 +214,17 @@ impl<'a> Viewer<'a> {
 
     pub fn frame(&self, width: usize, height: usize) -> Vec<Line> {
         let mut below = vec![Vec::new(), self.status()];
+        let text_width = width.clamp(20, NOTE_WIDTH);
         if let Some(note) = self.game.comment(self.ply) {
-            let style = Style {
-                fg: Some(TermColor::Cyan),
-                ..Style::default()
-            };
-            for text in wrap(note, width.clamp(20, NOTE_WIDTH)) {
-                below.push(vec![span(text, style)]);
-            }
+            below.extend(wrap_words(&note_words(note), text_width));
+        }
+        // Side lines replace the move just played, so they start from the
+        // position before it.
+        let before = &self.replay.positions[self.ply.saturating_sub(1)];
+        for variation in self.game.variations_at(self.ply) {
+            let mut words = vec![("Side".to_string(), DIM), ("line:".to_string(), DIM)];
+            variation_words(variation, (before.fullmove_number, before.turn), &mut words);
+            below.extend(wrap_words(&words, text_width));
         }
         if let Some(error) = &self.replay.error {
             let style = Style {
@@ -345,7 +348,8 @@ impl<'a> Viewer<'a> {
                 ..Style::default()
             };
             let mut spans = vec![span(self.replay.sans[ply].clone(), style)];
-            if self.game.comment(ply + 1).is_some() {
+            if self.game.comment(ply + 1).is_some() || !self.game.variations_at(ply + 1).is_empty()
+            {
                 spans.push(span(NOTE_MARK, DIM));
             }
             spans
@@ -398,28 +402,104 @@ impl<'a> Viewer<'a> {
     }
 }
 
-/// Splits text into lines of at most `width` characters, breaking between
-/// words where possible.
-fn wrap(text: &str, width: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut line = String::new();
-    for word in text.split_whitespace() {
-        let mut word: Vec<char> = word.chars().collect();
-        // Words longer than a whole line are split wherever they need to be.
-        while word.len() > width {
-            if !line.is_empty() {
-                lines.push(std::mem::take(&mut line));
+const NOTE: Style = Style {
+    fg: Some(TermColor::Cyan),
+    bg: None,
+    bold: false,
+    dim: false,
+    reverse: false,
+};
+
+/// A word to lay out, with its style.
+type Word = (String, Style);
+
+fn note_words(text: &str) -> Vec<Word> {
+    text.split_whitespace()
+        .map(|w| (w.to_string(), NOTE))
+        .collect()
+}
+
+/// Writes a side line out as words: moves numbered from `start` (the move
+/// number and side to move for its first move), notes, and nested side lines
+/// in brackets.
+fn variation_words(variation: &Variation, start: (u32, Color), words: &mut Vec<Word>) {
+    let mut next = start;
+    // Where the last move was played from; a nested side line replaces it.
+    let mut last = start;
+    // Black's moves get a number at the start and after an interruption.
+    let mut numbered = false;
+    for node in variation {
+        match node {
+            Node::Move(san) => {
+                let (number, turn) = next;
+                // The number is part of the move's word so the two stay on one line.
+                let word = match turn {
+                    Color::White => format!("{number}. {san}"),
+                    Color::Black if !numbered => format!("{number}... {san}"),
+                    Color::Black => san.clone(),
+                };
+                words.push((word, Style::default()));
+                last = next;
+                next = match turn {
+                    Color::White => (number, Color::Black),
+                    Color::Black => (number + 1, Color::White),
+                };
+                numbered = true;
             }
-            lines.push(word.drain(..width).collect());
+            Node::Comment(text) => {
+                words.extend(note_words(text));
+                numbered = false;
+            }
+            Node::Variation(inner) => {
+                let mut nested = Vec::new();
+                variation_words(inner, last, &mut nested);
+                if nested.is_empty() {
+                    nested.push((String::new(), DIM));
+                }
+                nested[0].0.insert(0, '(');
+                nested.last_mut().expect("not empty").0.push(')');
+                words.extend(nested);
+                numbered = false;
+            }
         }
-        let len = line.chars().count();
-        if len > 0 && len + 1 + word.len() > width {
+    }
+}
+
+/// Lays words out in lines of at most `width` characters, breaking between
+/// words where possible.
+fn wrap_words(words: &[Word], width: usize) -> Vec<Line> {
+    let mut lines = Vec::new();
+    let mut line: Line = Vec::new();
+    let mut len = 0;
+    for (word, style) in words {
+        let mut chars: Vec<char> = word.chars().collect();
+        // Words longer than a whole line are split wherever they need to be.
+        while chars.len() > width {
+            if len > 0 {
+                lines.push(std::mem::take(&mut line));
+                len = 0;
+            }
+            lines.push(vec![span(chars.drain(..width).collect::<String>(), *style)]);
+        }
+        if len > 0 && len + 1 + chars.len() > width {
             lines.push(std::mem::take(&mut line));
+            len = 0;
         }
-        if !line.is_empty() {
-            line.push(' ');
+        let text: String = chars.into_iter().collect();
+        if len > 0 {
+            len += 1;
+            match line.last_mut() {
+                Some(prev) if prev.style == *style => {
+                    prev.text.push(' ');
+                    prev.text.push_str(&text);
+                    len += text.chars().count();
+                    continue;
+                }
+                _ => line.push(plain(" ")),
+            }
         }
-        line.extend(word);
+        len += text.chars().count();
+        line.push(span(text, *style));
     }
     if !line.is_empty() {
         lines.push(line);
@@ -698,9 +778,93 @@ mod tests {
 
     #[test]
     fn wrap_breaks_between_words_and_splits_long_ones() {
+        let wrap = |s: &str, width| -> Vec<String> {
+            wrap_words(&note_words(s), width).iter().map(text).collect()
+        };
         assert_eq!(wrap("one two three", 7), ["one two", "three"]);
         assert_eq!(wrap("abcdefghij k", 4), ["abcd", "efgh", "ij k"]);
         assert!(wrap("   ", 10).is_empty());
+    }
+
+    #[test]
+    fn side_line_is_written_out_under_the_board() {
+        let (game, replay) = viewer_for(
+            "1. d4 Nf6 2. c4 e6 3. Nc3 Bb4 4. e3 O-O 5. Bd3 d5 6. Nf3 Be7 \
+             (6... Bxc3+ 7. Nxc3 {and I have the two bishops for nothing}) 7. cxd5 *",
+        );
+        let mut v = Viewer::new(&game, replay, true);
+        let lines = |v: &Viewer| -> Vec<String> { v.frame(80, 30).iter().map(text).collect() };
+        for _ in 0..11 {
+            v.handle(Action::Next);
+        }
+        assert!(
+            lines(&v)[13].starts_with("←/→"),
+            "no side line before 6... Be7"
+        );
+
+        v.handle(Action::Next);
+        let at = lines(&v);
+        assert_eq!(at[12], "6... Be7   ply 12/13   White to move");
+        assert_eq!(
+            at[13],
+            "Side line: 6... Bxc3+ 7. Nxc3 and I have the two bishops for nothing"
+        );
+        assert!(at[7].contains("6. Nf3      Be7*"), "{}", at[7]);
+
+        // The note is styled as a note, the moves plainly.
+        let frame = v.frame(80, 30);
+        let spans = &frame[13];
+        let note = spans.iter().find(|s| s.text.starts_with("and I")).unwrap();
+        assert_eq!(note.style, NOTE);
+        let moves = spans.iter().find(|s| s.text.contains("Bxc3+")).unwrap();
+        assert_eq!(moves.style, Style::default());
+
+        v.handle(Action::Next);
+        assert!(
+            lines(&v)[13].starts_with("←/→"),
+            "side line only on its own move"
+        );
+    }
+
+    #[test]
+    fn move_numbers_stay_with_their_moves_when_wrapping() {
+        let mut words = Vec::new();
+        let game = parse_games("1. e4 e5 (1... c5 2. Nf3 d6 3. d4) *").remove(0);
+        variation_words(&game.variations_at(2)[0], (1, Color::Black), &mut words);
+        let lines: Vec<String> = wrap_words(&words, 16).iter().map(text).collect();
+        assert_eq!(lines, ["1... c5 2. Nf3", "d6 3. d4"]);
+    }
+
+    #[test]
+    fn side_line_numbering_and_nesting() {
+        let words = |pgn: &str, start| -> String {
+            let game = parse_games(pgn).remove(0);
+            let mut words = Vec::new();
+            variation_words(&game.variations_at(2)[0], start, &mut words);
+            words.into_iter().map(|w| w.0).collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(
+            words(
+                "1. e4 e5 (1... c5 2. Nf3 (2. c3 {Alapin} d5) {main} 2... d6 3. d4) *",
+                (1, Color::Black)
+            ),
+            "1... c5 2. Nf3 (2. c3 Alapin 2... d5) main 2... d6 3. d4"
+        );
+        assert_eq!(
+            words("1. e4 e5 (1... c5 (1... e6)) *", (1, Color::Black)),
+            "1... c5 (1... e6)"
+        );
+    }
+
+    #[test]
+    fn several_side_lines_on_one_move_each_get_a_line() {
+        let (game, replay) = viewer_for("1. e4 e5 (1... c5) (1... e6 {French}) 2. Nf3 *");
+        let mut v = Viewer::new(&game, replay, true);
+        v.handle(Action::Next);
+        v.handle(Action::Next);
+        let lines: Vec<String> = v.frame(80, 30).iter().map(text).collect();
+        assert_eq!(lines[13], "Side line: 1... c5");
+        assert_eq!(lines[14], "Side line: 1... e6 French");
     }
 
     #[test]

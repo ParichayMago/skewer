@@ -30,8 +30,10 @@ Keys while looking at a game:
 | q, Esc | back to the list (or quit, if opened by number) |
 
 Comments in the PGN (`{like this}` after a move) are shown under the board
-when you reach that move, and moves with a comment are marked `*` in the move
-list. Clock and engine data that sites store in comments (`[%clk ...]`,
+when you reach that move. Side lines (`(6... Bxc3+ 7. Nxc3 {...})` after a
+move) are written out under the board, with their notes and any side lines
+inside them, when you're on the move they're an alternative to. Moves with a
+comment or a side line are marked `*` in the move list. Clock and engine data that sites store in comments (`[%clk ...]`,
 `[%eval ...]`) is left out.
 
 Add `--ascii` to draw pieces as letters (white upper case, black lower case)
