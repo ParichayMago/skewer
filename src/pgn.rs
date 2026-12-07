@@ -3,6 +3,8 @@
 //! variations, NAGs and move numbers are skipped. Moves are not checked for
 //! legality.
 
+use std::collections::BTreeMap;
+
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Game {
     pub tags: Vec<(String, String)>,
@@ -10,9 +12,32 @@ pub struct Game {
     pub moves: Vec<String>,
     /// The game termination marker found after the moves, if any.
     pub termination: Option<String>,
+    /// Main-line comments keyed by how many moves had been played when they
+    /// appear: key 0 comes before the first move, key 1 follows the first move,
+    /// and so on. Several comments in one place are joined with a space.
+    pub comments: BTreeMap<usize, String>,
 }
 
 impl Game {
+    /// The comment shown after `ply` moves have been played (0 = before the first move).
+    pub fn comment(&self, ply: usize) -> Option<&str> {
+        self.comments.get(&ply).map(String::as_str)
+    }
+
+    fn add_comment(&mut self, raw: &str) {
+        let text = clean_comment(raw);
+        if text.is_empty() {
+            return;
+        }
+        self.comments
+            .entry(self.moves.len())
+            .and_modify(|existing| {
+                existing.push(' ');
+                existing.push_str(&text);
+            })
+            .or_insert(text);
+    }
+
     pub fn tag(&self, name: &str) -> Option<&str> {
         self.tags
             .iter()
@@ -86,12 +111,22 @@ pub fn parse_games(input: &str) -> Vec<Game> {
                 i = next;
             }
             b'{' => {
-                i = b[i..]
+                let end = b[i..]
                     .iter()
                     .position(|&c| c == b'}')
-                    .map_or(b.len(), |p| i + p + 1);
+                    .map_or(b.len(), |p| i + p);
+                if depth == 0 {
+                    game.add_comment(&input[i + 1..end]);
+                }
+                i = (end + 1).min(b.len());
             }
-            b';' => i = skip_line(b, i),
+            b';' => {
+                let end = skip_line(b, i);
+                if depth == 0 {
+                    game.add_comment(&input[i + 1..end]);
+                }
+                i = end;
+            }
             b'(' => {
                 depth += 1;
                 in_movetext = true;
@@ -136,6 +171,22 @@ pub fn parse_games(input: &str) -> Vec<Game> {
         games.push(game);
     }
     games
+}
+
+/// Removes embedded commands such as `[%clk 0:09:57]` or `[%eval 0.3]`, which
+/// sites add for clocks and engine scores, and collapses whitespace.
+fn clean_comment(raw: &str) -> String {
+    let mut text = String::with_capacity(raw.len());
+    let mut rest = raw;
+    while let Some(start) = rest.find("[%") {
+        text.push_str(&rest[..start]);
+        text.push(' ');
+        rest = rest[start..]
+            .find(']')
+            .map_or("", |end| &rest[start + end + 1..]);
+    }
+    text.push_str(rest);
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn skip_line(b: &[u8], i: usize) -> usize {
@@ -309,6 +360,38 @@ mod tests {
         assert_eq!(g.full_moves(), 2);
         let g = &parse_games("1. e4 e5 2. Qh5 *")[0];
         assert_eq!(g.full_moves(), 2);
+    }
+
+    #[test]
+    fn comments_are_kept_with_the_move_they_follow() {
+        let pgn = "{A sharp game.} 1. e4 e5 2. Nf3 {develops}\n{and attacks e5} Nc6 \
+            (2... d6 {Philidor}) {back to the game} 3. Bb5 ; Spanish\n\
+            3... a6 *";
+        let g = &parse_games(pgn)[0];
+        assert_eq!(g.comment(0), Some("A sharp game."));
+        assert_eq!(g.comment(1), None);
+        assert_eq!(g.comment(3), Some("develops and attacks e5"));
+        assert_eq!(g.comment(4), Some("back to the game"));
+        assert_eq!(g.comment(5), Some("Spanish"));
+        assert_eq!(g.comments.len(), 4);
+    }
+
+    #[test]
+    fn comment_after_an_underpromotion() {
+        let g = &parse_games("7... fxg1=N+ {he had not seen this one} 8. Kf1 *")[0];
+        assert_eq!(g.moves, ["fxg1=N+", "Kf1"]);
+        assert_eq!(g.comment(1), Some("he had not seen this one"));
+    }
+
+    #[test]
+    fn clock_and_eval_commands_are_not_notes() {
+        let g = &parse_games(
+            "1. e4 { [%clk 0:10:00] } 1... e5 { [%eval 0.17] [%clk 0:09:58] } \
+             2. Nf3 { [%clk 0:09:50] Book move. } *",
+        )[0];
+        assert_eq!(g.comment(1), None);
+        assert_eq!(g.comment(2), None);
+        assert_eq!(g.comment(3), Some("Book move."));
     }
 
     #[test]

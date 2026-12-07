@@ -164,6 +164,9 @@ const BOARD_WIDTH: usize = 2 + 8 * 3;
 const BOARD_ROWS: usize = 9;
 const LIST_GAP: usize = 4;
 const MOVE_COLUMN: usize = 9;
+const NOTE_WIDTH: usize = 72;
+/// Shown in the move list after moves that have a note.
+const NOTE_MARK: &str = "*";
 
 pub struct Viewer<'a> {
     game: &'a Game,
@@ -197,10 +200,34 @@ impl<'a> Viewer<'a> {
         true
     }
 
-    pub fn frame(&self, height: usize) -> Vec<Line> {
-        let mut lines = vec![self.title(), Vec::new()];
+    pub fn frame(&self, width: usize, height: usize) -> Vec<Line> {
+        let mut below = vec![Vec::new(), self.status()];
+        if let Some(note) = self.game.comment(self.ply) {
+            let style = Style {
+                fg: Some(TermColor::Cyan),
+                ..Style::default()
+            };
+            for text in wrap(note, width.clamp(20, NOTE_WIDTH)) {
+                below.push(vec![span(text, style)]);
+            }
+        }
+        if let Some(error) = &self.replay.error {
+            let style = Style {
+                fg: Some(TermColor::Red),
+                ..Style::default()
+            };
+            below.push(vec![span(
+                format!("{error} Showing the game up to there."),
+                style,
+            )]);
+        }
+        below.push(vec![span(
+            "←/→ move   ↑/↓ start/end   f flip board   q quit",
+            DIM,
+        )]);
 
-        let list_rows = BOARD_ROWS.max(height.saturating_sub(6));
+        let mut lines = vec![self.title(), Vec::new()];
+        let list_rows = BOARD_ROWS.max(height.saturating_sub(lines.len() + below.len()));
         let mut board = self.board_lines();
         let list = self.move_list(list_rows);
         board.resize(board.len().max(list.len()), Vec::new());
@@ -212,23 +239,7 @@ impl<'a> Viewer<'a> {
             }
             lines.push(line);
         }
-
-        lines.push(Vec::new());
-        lines.push(self.status());
-        if let Some(error) = &self.replay.error {
-            let style = Style {
-                fg: Some(TermColor::Red),
-                ..Style::default()
-            };
-            lines.push(vec![span(
-                format!("{error} Showing the game up to there."),
-                style,
-            )]);
-        }
-        lines.push(vec![span(
-            "←/→ move   ↑/↓ start/end   f flip board   q quit",
-            DIM,
-        )]);
+        lines.extend(below);
         lines
     }
 
@@ -318,18 +329,20 @@ impl<'a> Viewer<'a> {
                 bold: is_current,
                 ..Style::default()
             };
-            span(self.replay.sans[ply].clone(), style)
+            let mut spans = vec![span(self.replay.sans[ply].clone(), style)];
+            if self.game.comment(ply + 1).is_some() {
+                spans.push(span(NOTE_MARK, DIM));
+            }
+            spans
         };
         rows[first..first + shown]
             .iter()
             .map(|&(number, white, black)| {
-                let mut line = vec![
-                    span(format!("{number:>3}. "), DIM),
-                    white.map_or_else(|| span("...", DIM), cell),
-                ];
+                let mut line = vec![span(format!("{number:>3}. "), DIM)];
+                line.extend(white.map_or_else(|| vec![span("...", DIM)], cell));
                 if let Some(black) = black {
                     pad_to(&mut line, 5 + MOVE_COLUMN);
-                    line.push(cell(black));
+                    line.extend(cell(black));
                 }
                 line
             })
@@ -368,6 +381,35 @@ impl<'a> Viewer<'a> {
         }
         line
     }
+}
+
+/// Splits text into lines of at most `width` characters, breaking between
+/// words where possible.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let mut word: Vec<char> = word.chars().collect();
+        // Words longer than a whole line are split wherever they need to be.
+        while word.len() > width {
+            if !line.is_empty() {
+                lines.push(std::mem::take(&mut line));
+            }
+            lines.push(word.drain(..width).collect());
+        }
+        let len = line.chars().count();
+        if len > 0 && len + 1 + word.len() > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.extend(word);
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
 }
 
 fn pad_to(line: &mut Line, width: usize) {
@@ -452,7 +494,7 @@ fn draw(viewer: &Viewer) -> io::Result<()> {
     let (width, height) = (width as usize, height as usize);
     let mut out = io::stdout().lock();
     queue!(out, terminal::Clear(terminal::ClearType::All))?;
-    for (row, line) in viewer.frame(height).iter().take(height).enumerate() {
+    for (row, line) in viewer.frame(width, height).iter().take(height).enumerate() {
         queue!(out, cursor::MoveTo(0, row as u16))?;
         let mut room = width;
         for s in line {
@@ -565,7 +607,7 @@ mod tests {
         );
         let mut v = Viewer::new(&game, replay, true);
         v.handle(Action::Next);
-        let lines: Vec<String> = v.frame(20).iter().map(text).collect();
+        let lines: Vec<String> = v.frame(80, 20).iter().map(text).collect();
         assert_eq!(lines[0], "Dee vs Li   League · 1-0");
         assert_eq!(lines[2], "8  r  n  b  q  k  b  n  r       1. e4       e5");
         assert_eq!(lines[3], "7  p  p  p  p  p  p  p  p       2. Qh5      Nc6");
@@ -575,11 +617,11 @@ mod tests {
         assert_eq!(lines[12], "1. e4   ply 1/7   Black to move");
 
         v.handle(Action::End);
-        let lines: Vec<String> = v.frame(20).iter().map(text).collect();
+        let lines: Vec<String> = v.frame(80, 20).iter().map(text).collect();
         assert_eq!(lines[12], "4. Qxf7#   ply 7/7   checkmate   Result 1-0");
 
         v.handle(Action::Flip);
-        let lines: Vec<String> = v.frame(20).iter().map(text).collect();
+        let lines: Vec<String> = v.frame(80, 20).iter().map(text).collect();
         assert!(
             lines[2].starts_with("1  R  N     K     B  N  R "),
             "{}",
@@ -589,12 +631,52 @@ mod tests {
     }
 
     #[test]
+    fn note_for_the_current_move_is_shown_under_the_board() {
+        let (game, replay) = viewer_for(
+            "{Club night, round 5.} 1. e4 e5 2. Nf3 {he had not seen this one, and a long \
+             note like this needs to wrap onto a second line under the board} Nc6 *",
+        );
+        let mut v = Viewer::new(&game, replay, true);
+        let lines = |v: &Viewer| -> Vec<String> { v.frame(50, 30).iter().map(text).collect() };
+
+        let start = lines(&v);
+        assert_eq!(start[12], "Start position   ply 0/4   White to move");
+        assert_eq!(start[13], "Club night, round 5.");
+
+        v.handle(Action::Next);
+        assert!(lines(&v)[13].starts_with("←/→"), "no note after 1. e4");
+
+        v.handle(Action::Next);
+        v.handle(Action::Next);
+        let at_note = lines(&v);
+        assert_eq!(at_note[12], "2. Nf3   ply 3/4   Black to move");
+        assert_eq!(
+            at_note[13],
+            "he had not seen this one, and a long note like"
+        );
+        assert_eq!(
+            at_note[14],
+            "this needs to wrap onto a second line under the"
+        );
+        assert_eq!(at_note[15], "board");
+        // Moves with a note are marked in the move list.
+        assert!(at_note[3].ends_with("2. Nf3*     Nc6"), "{}", at_note[3]);
+    }
+
+    #[test]
+    fn wrap_breaks_between_words_and_splits_long_ones() {
+        assert_eq!(wrap("one two three", 7), ["one two", "three"]);
+        assert_eq!(wrap("abcdefghij k", 4), ["abcd", "efgh", "ij k"]);
+        assert!(wrap("   ", 10).is_empty());
+    }
+
+    #[test]
     fn current_move_is_highlighted_and_kept_in_view() {
         let moves: String = (0..30).map(|_| "Nf3 Nf6 Ng1 Ng8 ").collect();
         let (game, replay) = viewer_for(&format!("{moves}*"));
         let mut v = Viewer::new(&game, replay, true);
         v.handle(Action::End);
-        let frame = v.frame(15);
+        let frame = v.frame(80, 15);
         let highlighted: Vec<&Span> = frame.iter().flatten().filter(|s| s.style.reverse).collect();
         assert_eq!(highlighted.len(), 1);
         assert_eq!(highlighted[0].text, "Ng8");

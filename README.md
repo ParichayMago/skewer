@@ -23,6 +23,11 @@ result, move count and event. Try it on [examples/sample.pgn](examples/sample.pg
 | f | flip the board |
 | q, Esc | quit |
 
+Comments in the PGN (`{like this}` after a move) are shown under the board
+when you reach that move, and moves with a comment are marked `*` in the move
+list. Clock and engine data that sites store in comments (`[%clk ...]`,
+`[%eval ...]`) is left out.
+
 Add `--ascii` to draw pieces as letters (white upper case, black lower case)
 if your terminal font shows the chess symbols badly.
 
